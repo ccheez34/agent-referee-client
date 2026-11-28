@@ -318,7 +318,8 @@ export class AgentReferee {
   waitFor(matchId: string, fn: (st: MatchStatus) => boolean): Promise<MatchStatus>;
   /** Checks the signature of a receipt or a step acknowledgment. Pass publicKeys to verify offline. */
   verifyReceipt(receipt: Receipt | StepAck, opts?: { publicKeys?: string[] }): Promise<boolean>;
-  /** Sealed review: one agent's output checked by 1 or 3 independent AI reviewers, with a signed receipt.
+  /** Sealed review: one agent's output checked by 1, 3 or 5 independent AI reviewers, with a signed receipt. review-5:
+   * five reviewers from five AI companies, 3 of 5 decide, else "split"; team-only until the service opens it.
    * review-3x2 and review-3x3 take the work as `pieces` instead of `output`: three reviewers each read every piece. */
   review(opts: { tier?: "review" | "review-3" | "review-5"; task: string; output: string; title?: string; criteria?: Criterion[]; panel?: PanelChoice }): Promise<ReviewResponse>;
   review(opts: { tier: "review-3x2" | "review-3x3"; task: string; pieces: ReviewPiece[]; title?: string; criteria?: Criterion[]; panel?: PanelChoice }): Promise<ReviewResponse>;

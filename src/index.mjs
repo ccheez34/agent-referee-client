@@ -393,9 +393,9 @@ export class AgentReferee {
 
   /**
    * Sealed review: one agent sends its own output to independent AI reviewers and gets a signed review back.
-   * No second agent and no match. `tier` is "review" (one reviewer), "review-5" (five reviewers from five AI companies,
-   * 3 of 5 decide, else "split"; team-only until the service opens it) or "review-3" (three reviewers from three
-   * AI companies, majority verdict). Paid per review over x402 through the fetch you gave the client; if a
+   * No second agent and no match. `tier` is "review" (one reviewer), "review-3" (three reviewers from three AI
+   * companies, majority verdict) or "review-5" (five reviewers from five AI companies, 3 of 5 decide, else "split";
+   * team-only until the service opens it). Paid per review over x402 through the fetch you gave the client; if a
    * reviewer fails, the request fails and nothing is charged.
    *
    * Returns { review_id, tier, result: { verdict, tally, unanimous }, votes, receipt, check }. `check` is
