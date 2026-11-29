@@ -7,7 +7,7 @@
   the service opens it to everyone, it answers before any payment that it isn't open yet.
 - **Its receipts are checked:** three votes, the majority rule, three different companies, and `unanimous` against the
   votes. Tested against 13 signed review-3-pro vectors made by the server's own code at 06a62fb
-  (`test/review3pro-vectors.test.mjs`; the generator is `test/fixtures/gen-review3pro-vectors.mjs`).
+  (`test/review3pro-vectors.test.mjs`; the generator is `scripts/gen-review3pro-vectors.mjs`, run from the server repo).
 - **Docs:** review-3 may name one model priced above Opus, at its plus price; `GET /reviewers` lists every tier's
   current price (review-5 is $1.00 since Nov 29). The tier types include `review-3-pro`.
 
