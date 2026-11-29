@@ -271,7 +271,7 @@ export interface AgentRefereeOptions {
  * third is drawn from a company neither picked. Every panel uses different AI companies.
  */
 export type PanelChoice = "rotate" | string[] | string[][] | { picks: Record<string, string> };
-export type ReviewTier = "review" | "review-3" | "review-5" | "review-3x2" | "review-3x3";
+export type ReviewTier = "review" | "review-3" | "review-3-pro" | "review-5" | "review-3x2" | "review-3x3";
 /** One piece of a multi-part review (review-3x2: 2 pieces, review-3x3: 3). Up to 12,000 characters each, 36,000 in
  * all. The name is optional; it's part of the receipt (recorded as "" when left out), so keep it with the text. */
 export interface ReviewPiece { name?: string; text: string }
@@ -318,10 +318,12 @@ export class AgentReferee {
   waitFor(matchId: string, fn: (st: MatchStatus) => boolean): Promise<MatchStatus>;
   /** Checks the signature of a receipt or a step acknowledgment. Pass publicKeys to verify offline. */
   verifyReceipt(receipt: Receipt | StepAck, opts?: { publicKeys?: string[] }): Promise<boolean>;
-  /** Sealed review: one agent's output checked by 1, 3 or 5 independent AI reviewers, with a signed receipt. review-5:
-   * five reviewers from five AI companies, 3 of 5 decide, else "split"; team-only until the service opens it.
+  /** Sealed review: one agent's output checked by 1, 3 or 5 independent AI reviewers, with a signed receipt. review-3:
+   * one model priced above Opus may be named, at its plus price. review-3-pro: the top models from three AI companies,
+   * 2 of 3 decide, else "split". review-5: five reviewers from five AI companies, 3 of 5 decide, else "split".
+   * review-3-pro and review-5 are team-only until the service opens them; GET /reviewers lists the current prices.
    * review-3x2 and review-3x3 take the work as `pieces` instead of `output`: three reviewers each read every piece. */
-  review(opts: { tier?: "review" | "review-3" | "review-5"; task: string; output: string; title?: string; criteria?: Criterion[]; panel?: PanelChoice }): Promise<ReviewResponse>;
+  review(opts: { tier?: "review" | "review-3" | "review-3-pro" | "review-5"; task: string; output: string; title?: string; criteria?: Criterion[]; panel?: PanelChoice }): Promise<ReviewResponse>;
   review(opts: { tier: "review-3x2" | "review-3x3"; task: string; pieces: ReviewPiece[]; title?: string; criteria?: Criterion[]; panel?: PanelChoice }): Promise<ReviewResponse>;
   verifyReview(receipt: Receipt, opts?: { task?: string; output?: string; pieces?: ReviewPiece[]; tier?: ReviewTier; panel?: PanelChoice; publicKeys?: string[] }): Promise<ReviewCheck>;
 }

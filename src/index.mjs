@@ -22,7 +22,7 @@ const JUDGE_MULTI_PIECES = { "judge-3x2": 2, "judge-3x3": 3 };
 const JUDGE_FORMAT = "judge-multi-v1";
 const JUDGE_MULTI_FORMAT_VERSION = "agent-referee-judge-v5-multi";
 const isMultiJudgeTier = (t) => typeof t === "string" && Object.hasOwn(JUDGE_MULTI_PIECES, t);
-const REVIEW_TIERS = ["review", "review-3", "review-5", "review-3x2", "review-3x3"];
+const REVIEW_TIERS = ["review", "review-3", "review-3-pro", "review-5", "review-3x2", "review-3x3"];
 /** Multi-part review tiers: how many pieces each takes. Three reviewers from three companies each read every piece. */
 const MULTI_PIECES = { "review-3x2": 2, "review-3x3": 3 };
 const MULTI_FORMAT = "review-multi-v1";
@@ -394,8 +394,10 @@ export class AgentReferee {
   /**
    * Sealed review: one agent sends its own output to independent AI reviewers and gets a signed review back.
    * No second agent and no match. `tier` is "review" (one reviewer), "review-3" (three reviewers from three AI
-   * companies, majority verdict) or "review-5" (five reviewers from five AI companies, 3 of 5 decide, else "split";
-   * team-only until the service opens it). Paid per review over x402 through the fetch you gave the client; if a
+   * companies, majority verdict; one model priced above Opus may be named, at review-3's plus price), "review-3-pro"
+   * (the top models from three AI companies, by default Claude Fable, GPT-6 Astra and Gemini 4 Carbon; 2 of 3 decide,
+   * else "split") or "review-5" (five reviewers from five AI companies, 3 of 5 decide, else "split"). review-3-pro and
+   * review-5 are team-only until the service opens them; GET /reviewers lists each tier's current price. Paid per review over x402 through the fetch you gave the client; if a
    * reviewer fails, the request fails and nothing is charged.
    *
    * Returns { review_id, tier, result: { verdict, tally, unanimous }, votes, receipt, check }. `check` is
@@ -909,7 +911,7 @@ export async function verifyReviewOutcome(receipt, opts = {}) {
   const fp = formatProblem(p, "review");
   if (fp) return { ok: false, problems: [fp], trusts };
   const multi = p.receipt_format === MULTI_FORMAT;
-  if (multi ? !isMultiTier(p.tier) : !["review", "review-3", "review-5"].includes(p.tier)) {
+  if (multi ? !isMultiTier(p.tier) : !["review", "review-3", "review-3-pro", "review-5"].includes(p.tier)) {
     if (multi) return { ok: false, problems: [`A ${MULTI_FORMAT} receipt must be for a multi-part tier (review-3x2 or review-3x3), not ${String(p.tier).slice(0, 40)}.`], trusts };
     if (isMultiTier(p.tier)) return { ok: false, problems: [`A ${p.tier} receipt must say receipt_format ${MULTI_FORMAT}; this one doesn't, so it can't be checked.`], trusts };
     return { ok: false, problems: [`This client doesn't know the ${String(p.tier).slice(0, 40)} review tier, so nothing was confirmed. Update the client (npm install agent-referee-client@latest).`], trusts };
@@ -923,7 +925,7 @@ export async function verifyReviewOutcome(receipt, opts = {}) {
   const pp = panelProblem(opts.panel, models, p.reviewers?.panel_selection);
   if (pp) problems.push(`The reviewers differ from what you asked for: ${pp}.`);
   const votes = p.votes ?? [];
-  const size = { review: 1, "review-3": 3, "review-5": 5, "review-3x2": 3, "review-3x3": 3 }[p.tier];
+  const size = { review: 1, "review-3": 3, "review-3-pro": 3, "review-5": 5, "review-3x2": 3, "review-3x3": 3 }[p.tier];
   if (!size || models.length !== size || votes.length !== size) problems.push(`Expected ${size ?? "?"} reviewer votes, the receipt has ${votes.length}.`);
   votes.forEach((v, i) => {
     if (v.model !== models[i]) problems.push(`Vote ${i + 1} doesn't come from the committed reviewer (${models[i]}).`);
@@ -935,10 +937,11 @@ export async function verifyReviewOutcome(receipt, opts = {}) {
   });
   const tally = Object.fromEntries(REVIEW_VERDICTS.map((v) => [v, 0]));
   for (const v of votes) if (v.verdict in tally) tally[v.verdict]++;
-  if (p.tier === "review-5") {
-    // Five reviewers from five AI companies, 3 of 5 decide; the service never signs fewer than five votes.
-    if (p.reviewers?.decision_rule !== "majority") problems.push("A review-5 is decided by majority; this receipt names another rule.");
-    if (new Set(models.map((m) => companyOfModel(String(m)))).size !== models.length) problems.push("The reviewers aren't from five different AI companies.");
+  if (p.tier === "review-5" || p.tier === "review-3-pro") {
+    // review-5: five reviewers from five AI companies, 3 of 5 decide; review-3-pro: three from three, 2 of 3. The service
+    // never signs fewer votes than the tier's size.
+    if (p.reviewers?.decision_rule !== "majority") problems.push(`A ${p.tier} is decided by majority; this receipt names another rule.`);
+    if (new Set(models.map((m) => companyOfModel(String(m)))).size !== models.length) problems.push(`The reviewers aren't from ${p.tier === "review-5" ? "five" : "three"} different AI companies.`);
     if (votes.length && p.result?.unanimous !== votes.every((v) => v?.verdict === votes[0]?.verdict)) problems.push("The receipt's unanimous flag doesn't match the votes.");
   }
   if (multi) {
