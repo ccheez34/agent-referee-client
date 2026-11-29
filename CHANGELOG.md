@@ -1,6 +1,17 @@
 # Changelog
 
-## 0.11.0 (unreleased)
+## 0.12.0 (unreleased)
+
+- **`review-3-pro`:** `ref.review({ tier: "review-3-pro", task, output })` asks for the top models from three AI
+  companies (by default Claude Fable, GPT-6 Astra and Gemini 4 Carbon); 2 of 3 decide, else `split`. Paid only; until
+  the service opens it to everyone, it answers before any payment that it isn't open yet.
+- **Its receipts are checked:** three votes, the majority rule, three different companies, and `unanimous` against the
+  votes. Tested against 13 signed review-3-pro vectors made by the server's own code at 06a62fb
+  (`test/review3pro-vectors.test.mjs`; the generator is `test/fixtures/gen-review3pro-vectors.mjs`).
+- **Docs:** review-3 may name one model priced above Opus, at its plus price; `GET /reviewers` lists every tier's
+  current price (review-5 is $1.00 since Nov 29). The tier types include `review-3-pro`.
+
+## 0.11.0 (2026-11-28)
 
 - **`review-5`:** `ref.review({ tier: "review-5", task, output })` asks for five reviewers from five AI companies; 3 of
   5 decide, else `split`. Paid only, with no free allowance; until the service opens it to everyone, it answers 503
