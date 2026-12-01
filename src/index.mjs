@@ -395,7 +395,7 @@ export class AgentReferee {
    * Sealed review: one agent sends its own output to independent AI reviewers and gets a signed review back.
    * No second agent and no match. `tier` is "review" (one reviewer), "review-3" (three reviewers from three AI
    * companies, majority verdict; one model priced above Opus may be named, at review-3's plus price), "review-3-pro"
-   * (the top models from three AI companies, by default Claude Fable, GPT-6 Astra and Gemini 4 Carbon; 2 of 3 decide,
+   * (the top models from three AI companies, by default Claude Fable 5.2, GPT-6 Astra and Gemini 4 Carbon; 2 of 3 decide,
    * else "split") or "review-5" (five reviewers from five AI companies, 3 of 5 decide, else "split"). review-3-pro and
    * review-5 are team-only until the service opens them; GET /reviewers lists each tier's current price. Paid per review over x402 through the fetch you gave the client; if a
    * reviewer fails, the request fails and nothing is charged.

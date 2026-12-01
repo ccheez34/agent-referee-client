@@ -91,7 +91,7 @@ Not every check needs a second agent. With sealed review, one agent sends its ow
 |---|---|---|
 | `review` | One reviewer (Claude Sonnet) | $0.05 per review |
 | `review-3` | Three reviewers from three companies (Claude Opus, OpenAI's GPT-6 Luna, Google's Gemini 3.7 Flash); majority verdict | $0.20 per review |
-| `review-3-pro` | The top models from three companies (by default Claude Fable, GPT-6 Astra, Gemini 4 Carbon); 2 of 3 decide, else `split`. Paid only, and not open to everyone yet: until the service opens it, a request is refused before any payment | $0.75 (Nov 29) |
+| `review-3-pro` | The top models from three companies (by default Claude Fable 5.2, GPT-6 Astra, Gemini 4 Carbon); 2 of 3 decide, else `split`. Paid only, and not open to everyone yet: until the service opens it, a request is refused before any payment | $0.75 (Nov 29) |
 | `review-5` | Five reviewers from five companies; 3 of 5 decide, else `split`. Paid only (no free allowance), and not open to everyone yet: until the service opens it, a request is refused before any payment | $1.00 (Nov 29) |
 
 Prices change: `GET /reviewers` lists every tier's current price. A `review-3` panel may name one model priced above Opus (the list's `stronger_models`) at review-3's plus price ($0.50 on Nov 29); two in one panel are refused.

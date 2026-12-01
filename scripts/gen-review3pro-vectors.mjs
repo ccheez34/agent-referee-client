@@ -1,5 +1,5 @@
 // review-3-pro vectors, adapted by 3.0 from gen-review5-vectors.mjs (server 06a62fb): three top models from three
-// companies, a verdict by 2 of 3, else split. Shared test vectors, same method:
+// companies, a verdict by 2 of 3, else split. The fixture in this repo was made with it at server ce556b7. Same method:
 // computed by the server's own code so the JS and Python clients and the MCP are tested against the same bytes. Run
 // again whenever the format changes, from the server repo's root (it imports ../src/*.ts), with this file copied
 // into the server's scripts/ folder:
