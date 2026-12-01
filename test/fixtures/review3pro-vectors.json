@@ -1,0 +1,1042 @@
+{
+  "generated_by": "3.0's gen-review3pro-vectors.mjs (adapted from agent-referee-server scripts/gen-review5-vectors.mjs at 06a62fb)",
+  "tier": "review-3-pro",
+  "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k=",
+  "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
+  "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
+  "notes": [
+    "Verify the signature (Ed25519 over canonical JSON of payload) against public_key.",
+    "Then: type review, tier review-3-pro; format_version as on review-3 (unchanged); reviewers.decision_rule majority; exactly 3 models in reviewers.models from 3 companies (the part before '/', and 'anthropic' for claude-*), and exactly 3 votes whose models match reviewers.models in order; task_sha256 and output_sha256 match (sha256 hex of the UTF-8 text, exactly as sent); the tally counts the votes over pass, needs_changes, fail, cannot_assess; the verdict is the one with 2 or more votes, else split; unanimous is true only when all three agree.",
+    "The server never signs fewer than three votes: a failed reviewer fails the whole review (502, nothing charged), with no receipt.",
+    "Each case's expect.reason is a hint for test names, not text a client must print."
+  ],
+  "cases": [
+    {
+      "id": "valid-pass",
+      "what": "A paid receipt: 2 pass and 1 needs_changes; the verdict is pass (2 of 3).",
+      "given": {
+        "task": "Review the handoff: every fact must match the code, and every open item must be listed.",
+        "output": "What's live: version 0114e273.\r\nOpen items: review-5 (team-only), the price look by Wed Dec 2. 漢字 😀"
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "review_id": "b5c4d3e2f1a0b5c4d3e2f1a0",
+          "tier": "review-3-pro",
+          "created_at": "2026-11-28T15:00:00.000Z",
+          "network": "base",
+          "payer": "0x00000000000000000000000000000000000000a1",
+          "title": "Handoff v6",
+          "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
+          "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v3",
+            "prompt_sha256": "6ddeb4657d84f1a4346b452ce7bb431404dbe1f05bdac62b54372628c9fa031e",
+            "decision_rule": "majority"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 2 found."
+              ],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 2,
+              "needs_changes": 1,
+              "fail": 0,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "fFWcdxU6jTmr27OolWWCLVJ/6S+2fa8O6J9HpeVEr+IQ86Fc4gq/KojL3OABPR+qe/RqD5Hbk+51tfv3uPnxDQ==",
+        "algorithm": "Ed25519",
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
+      },
+      "expect": {
+        "ok": true,
+        "verdict": "pass"
+      }
+    },
+    {
+      "id": "valid-fail",
+      "what": "A team-allowance receipt (funding team, payer null): 2 fail and 1 pass; the verdict is fail.",
+      "given": {
+        "task": "Review the handoff: every fact must match the code, and every open item must be listed.",
+        "output": "What's live: version 0114e273.\r\nOpen items: review-5 (team-only), the price look by Wed Dec 2. 漢字 😀"
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "review_id": "b5c4d3e2f1a0b5c4d3e2f1a0",
+          "tier": "review-3-pro",
+          "created_at": "2026-11-28T15:00:00.000Z",
+          "network": "base",
+          "payer": null,
+          "funding": "team",
+          "title": "Handoff v6",
+          "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
+          "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v3",
+            "prompt_sha256": "6ddeb4657d84f1a4346b452ce7bb431404dbe1f05bdac62b54372628c9fa031e",
+            "decision_rule": "majority"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "fail",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 1 found."
+              ],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "fail",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 3 found."
+              ],
+              "reasoning": "Short reasoning."
+            }
+          ],
+          "result": {
+            "verdict": "fail",
+            "tally": {
+              "pass": 1,
+              "needs_changes": 0,
+              "fail": 2,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "I7WsyTp0iv06B5vT9kqufivmQ1NAVyIjMSO+6wXUccOpjL0pqZYZ2NqUGOXZD3t9nLzW1v2KA3FCqk5I6q9ADA==",
+        "algorithm": "Ed25519",
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
+      },
+      "expect": {
+        "ok": true,
+        "verdict": "fail"
+      }
+    },
+    {
+      "id": "valid-split",
+      "what": "A paid receipt: 1 pass, 1 needs_changes, 1 fail; no verdict has 2 votes, so split.",
+      "given": {
+        "task": "Review the handoff: every fact must match the code, and every open item must be listed.",
+        "output": "What's live: version 0114e273.\r\nOpen items: review-5 (team-only), the price look by Wed Dec 2. 漢字 😀"
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "review_id": "b5c4d3e2f1a0b5c4d3e2f1a0",
+          "tier": "review-3-pro",
+          "created_at": "2026-11-28T15:00:00.000Z",
+          "network": "base",
+          "payer": "0x00000000000000000000000000000000000000a1",
+          "title": "Handoff v6",
+          "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
+          "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v3",
+            "prompt_sha256": "6ddeb4657d84f1a4346b452ce7bb431404dbe1f05bdac62b54372628c9fa031e",
+            "decision_rule": "majority"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 2 found."
+              ],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "fail",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 3 found."
+              ],
+              "reasoning": "Short reasoning."
+            }
+          ],
+          "result": {
+            "verdict": "split",
+            "tally": {
+              "pass": 1,
+              "needs_changes": 1,
+              "fail": 1,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "xK1hXGbPEOVCjkFTsXi8FQrPGwa3jFXLlLze5E2D/VCgnNP+ooeZg2ybdYq8CpCoqwsXPoG9uYP46fy+VXYRDw==",
+        "algorithm": "Ed25519",
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
+      },
+      "expect": {
+        "ok": true,
+        "verdict": "split"
+      }
+    },
+    {
+      "id": "wrong-output",
+      "what": "The verifier holds a different output (a changed line ending).",
+      "given": {
+        "task": "Review the handoff: every fact must match the code, and every open item must be listed.",
+        "output": "What's live: version 0114e273.\nOpen items: review-5 (team-only), the price look by Wed Dec 2. 漢字 😀"
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "review_id": "b5c4d3e2f1a0b5c4d3e2f1a0",
+          "tier": "review-3-pro",
+          "created_at": "2026-11-28T15:00:00.000Z",
+          "network": "base",
+          "payer": "0x00000000000000000000000000000000000000a1",
+          "title": "Handoff v6",
+          "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
+          "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v3",
+            "prompt_sha256": "6ddeb4657d84f1a4346b452ce7bb431404dbe1f05bdac62b54372628c9fa031e",
+            "decision_rule": "majority"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 2 found."
+              ],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 2,
+              "needs_changes": 1,
+              "fail": 0,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "fFWcdxU6jTmr27OolWWCLVJ/6S+2fa8O6J9HpeVEr+IQ86Fc4gq/KojL3OABPR+qe/RqD5Hbk+51tfv3uPnxDQ==",
+        "algorithm": "Ed25519",
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
+      },
+      "expect": {
+        "ok": false,
+        "reason": "output_sha256 differs"
+      }
+    },
+    {
+      "id": "wrong-task",
+      "what": "A different task.",
+      "given": {
+        "task": "Review the handoff: every fact must match the code, and every open item must be listed. ",
+        "output": "What's live: version 0114e273.\r\nOpen items: review-5 (team-only), the price look by Wed Dec 2. 漢字 😀"
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "review_id": "b5c4d3e2f1a0b5c4d3e2f1a0",
+          "tier": "review-3-pro",
+          "created_at": "2026-11-28T15:00:00.000Z",
+          "network": "base",
+          "payer": "0x00000000000000000000000000000000000000a1",
+          "title": "Handoff v6",
+          "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
+          "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v3",
+            "prompt_sha256": "6ddeb4657d84f1a4346b452ce7bb431404dbe1f05bdac62b54372628c9fa031e",
+            "decision_rule": "majority"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 2 found."
+              ],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 2,
+              "needs_changes": 1,
+              "fail": 0,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "fFWcdxU6jTmr27OolWWCLVJ/6S+2fa8O6J9HpeVEr+IQ86Fc4gq/KojL3OABPR+qe/RqD5Hbk+51tfv3uPnxDQ==",
+        "algorithm": "Ed25519",
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
+      },
+      "expect": {
+        "ok": false,
+        "reason": "task_sha256 differs"
+      }
+    },
+    {
+      "id": "bad-verdict",
+      "what": "Signed, but result.verdict doesn't follow from the three votes.",
+      "given": {
+        "task": "Review the handoff: every fact must match the code, and every open item must be listed.",
+        "output": "What's live: version 0114e273.\r\nOpen items: review-5 (team-only), the price look by Wed Dec 2. 漢字 😀"
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "review_id": "b5c4d3e2f1a0b5c4d3e2f1a0",
+          "tier": "review-3-pro",
+          "created_at": "2026-11-28T15:00:00.000Z",
+          "network": "base",
+          "payer": "0x00000000000000000000000000000000000000a1",
+          "title": "Handoff v6",
+          "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
+          "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v3",
+            "prompt_sha256": "6ddeb4657d84f1a4346b452ce7bb431404dbe1f05bdac62b54372628c9fa031e",
+            "decision_rule": "majority"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 2 found."
+              ],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "fail",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 3 found."
+              ],
+              "reasoning": "Short reasoning."
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 1,
+              "needs_changes": 1,
+              "fail": 1,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "2Wy+OoCrStg34VskIlrpF34r8kryssInuEHboam5g/FcfKGIT8YYMBsV+aRoBerC76ZGF929jZE9cLsOXMJXAg==",
+        "algorithm": "Ed25519",
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
+      },
+      "expect": {
+        "ok": false,
+        "reason": "verdict doesn't recompute"
+      }
+    },
+    {
+      "id": "bad-tally",
+      "what": "Signed, but the tally doesn't count the votes.",
+      "given": {
+        "task": "Review the handoff: every fact must match the code, and every open item must be listed.",
+        "output": "What's live: version 0114e273.\r\nOpen items: review-5 (team-only), the price look by Wed Dec 2. 漢字 😀"
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "review_id": "b5c4d3e2f1a0b5c4d3e2f1a0",
+          "tier": "review-3-pro",
+          "created_at": "2026-11-28T15:00:00.000Z",
+          "network": "base",
+          "payer": "0x00000000000000000000000000000000000000a1",
+          "title": "Handoff v6",
+          "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
+          "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v3",
+            "prompt_sha256": "6ddeb4657d84f1a4346b452ce7bb431404dbe1f05bdac62b54372628c9fa031e",
+            "decision_rule": "majority"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 2 found."
+              ],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 1,
+              "needs_changes": 1,
+              "fail": 1,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "EF4lj99VKnLSU4ma+1w+LLU/lftfgfmd7itRD7CCv3Gmglei/4pHykToZT/npRFdWjU+M/rkfjUGzluBfKRPAw==",
+        "algorithm": "Ed25519",
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
+      },
+      "expect": {
+        "ok": false,
+        "reason": "tally doesn't recompute"
+      }
+    },
+    {
+      "id": "two-votes",
+      "what": "Signed, but two votes and two models: the server never signs fewer than three.",
+      "given": {
+        "task": "Review the handoff: every fact must match the code, and every open item must be listed.",
+        "output": "What's live: version 0114e273.\r\nOpen items: review-5 (team-only), the price look by Wed Dec 2. 漢字 😀"
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "review_id": "b5c4d3e2f1a0b5c4d3e2f1a0",
+          "tier": "review-3-pro",
+          "created_at": "2026-11-28T15:00:00.000Z",
+          "network": "base",
+          "payer": "0x00000000000000000000000000000000000000a1",
+          "title": "Handoff v6",
+          "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
+          "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v3",
+            "prompt_sha256": "6ddeb4657d84f1a4346b452ce7bb431404dbe1f05bdac62b54372628c9fa031e",
+            "decision_rule": "majority"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 2 found."
+              ],
+              "reasoning": "Short reasoning."
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 2,
+              "needs_changes": 1,
+              "fail": 0,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "r1DmyrQMyr1fVPLIW0zZz4+0igLemLbiFvtcE5iApfg/YzGe8ZEaf1rxvDFhF4m6FQsu0Ixd4iH+rsJ6SQ5ODA==",
+        "algorithm": "Ed25519",
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
+      },
+      "expect": {
+        "ok": false,
+        "reason": "expected 3 votes"
+      }
+    },
+    {
+      "id": "votes-models-differ",
+      "what": "Signed, but votes[2].model isn't reviewers.models[2].",
+      "given": {
+        "task": "Review the handoff: every fact must match the code, and every open item must be listed.",
+        "output": "What's live: version 0114e273.\r\nOpen items: review-5 (team-only), the price look by Wed Dec 2. 漢字 😀"
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "review_id": "b5c4d3e2f1a0b5c4d3e2f1a0",
+          "tier": "review-3-pro",
+          "created_at": "2026-11-28T15:00:00.000Z",
+          "network": "base",
+          "payer": "0x00000000000000000000000000000000000000a1",
+          "title": "Handoff v6",
+          "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
+          "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v3",
+            "prompt_sha256": "6ddeb4657d84f1a4346b452ce7bb431404dbe1f05bdac62b54372628c9fa031e",
+            "decision_rule": "majority"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 2 found."
+              ],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 3,
+              "model": "qwen/qwen3.8-max-0902",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 2,
+              "needs_changes": 1,
+              "fail": 0,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "brs+rYDCeJXaEfaKly2h6dCyLH18G6r3LMJci7mH7YPpbr6bFQDd7QgieMahyKSYrljvFQGLKdhUzhAvFHgoAg==",
+        "algorithm": "Ed25519",
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
+      },
+      "expect": {
+        "ok": false,
+        "reason": "vote model differs from reviewers.models"
+      }
+    },
+    {
+      "id": "same-company",
+      "what": "Signed, but two reviewers from one company (Anthropic twice).",
+      "given": {
+        "task": "Review the handoff: every fact must match the code, and every open item must be listed.",
+        "output": "What's live: version 0114e273.\r\nOpen items: review-5 (team-only), the price look by Wed Dec 2. 漢字 😀"
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "review_id": "b5c4d3e2f1a0b5c4d3e2f1a0",
+          "tier": "review-3-pro",
+          "created_at": "2026-11-28T15:00:00.000Z",
+          "network": "base",
+          "payer": "0x00000000000000000000000000000000000000a1",
+          "title": "Handoff v6",
+          "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
+          "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "claude-opus-5-5",
+              "google/gemini-4-carbon"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v3",
+            "prompt_sha256": "6ddeb4657d84f1a4346b452ce7bb431404dbe1f05bdac62b54372628c9fa031e",
+            "decision_rule": "majority"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 2,
+              "model": "claude-opus-5-5",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 2 found."
+              ],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 2,
+              "needs_changes": 1,
+              "fail": 0,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "epFaz6ziHGuoDQ5NW1DjLBMoFREdZ5qsBjUDsBu1zOJ/L8Mxs8mUNtm9TZtTrlKVGUSfezDesacsYNaHtR+xAw==",
+        "algorithm": "Ed25519",
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
+      },
+      "expect": {
+        "ok": false,
+        "reason": "reviewers not from three companies"
+      }
+    },
+    {
+      "id": "wrong-rule",
+      "what": "Signed, but decision_rule isn't majority.",
+      "given": {
+        "task": "Review the handoff: every fact must match the code, and every open item must be listed.",
+        "output": "What's live: version 0114e273.\r\nOpen items: review-5 (team-only), the price look by Wed Dec 2. 漢字 😀"
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "review_id": "b5c4d3e2f1a0b5c4d3e2f1a0",
+          "tier": "review-3-pro",
+          "created_at": "2026-11-28T15:00:00.000Z",
+          "network": "base",
+          "payer": "0x00000000000000000000000000000000000000a1",
+          "title": "Handoff v6",
+          "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
+          "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v3",
+            "prompt_sha256": "6ddeb4657d84f1a4346b452ce7bb431404dbe1f05bdac62b54372628c9fa031e",
+            "decision_rule": "single"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 2 found."
+              ],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 2,
+              "needs_changes": 1,
+              "fail": 0,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "VYgx1PAqngQhPFS6BM5a8L6pr7iizwIoBKjHC5CM6rUB2GT0XFr/IQfFKpZLzwQMeF8QKG3pQIWm+XTMSEjSBQ==",
+        "algorithm": "Ed25519",
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
+      },
+      "expect": {
+        "ok": false,
+        "reason": "review-3-pro takes the majority rule"
+      }
+    },
+    {
+      "id": "tier-review-5",
+      "what": "Three votes, but tier says review-5.",
+      "given": {
+        "task": "Review the handoff: every fact must match the code, and every open item must be listed.",
+        "output": "What's live: version 0114e273.\r\nOpen items: review-5 (team-only), the price look by Wed Dec 2. 漢字 😀"
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "review_id": "b5c4d3e2f1a0b5c4d3e2f1a0",
+          "tier": "review-5",
+          "created_at": "2026-11-28T15:00:00.000Z",
+          "network": "base",
+          "payer": "0x00000000000000000000000000000000000000a1",
+          "title": "Handoff v6",
+          "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
+          "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v3",
+            "prompt_sha256": "6ddeb4657d84f1a4346b452ce7bb431404dbe1f05bdac62b54372628c9fa031e",
+            "decision_rule": "majority"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 2 found."
+              ],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 2,
+              "needs_changes": 1,
+              "fail": 0,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "YKtmnlcyZlQLN5zpnsm/QGEHFNAIDx9T3ep83D70auSbLvmkrUju8DPT41rqlWMvs/wQINZUqSYjSUcMn62lDg==",
+        "algorithm": "Ed25519",
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
+      },
+      "expect": {
+        "ok": false,
+        "reason": "expected 5 votes for review-5"
+      }
+    },
+    {
+      "id": "bad-signature",
+      "what": "The payload was changed after signing.",
+      "given": {
+        "task": "Review the handoff: every fact must match the code, and every open item must be listed.",
+        "output": "What's live: version 0114e273.\r\nOpen items: review-5 (team-only), the price look by Wed Dec 2. 漢字 😀"
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "review_id": "b5c4d3e2f1a0b5c4d3e2f1a0",
+          "tier": "review-3-pro",
+          "created_at": "2026-11-28T15:00:00.000Z",
+          "network": "base",
+          "payer": "0x00000000000000000000000000000000000000a1",
+          "title": "Handoff v6",
+          "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
+          "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v3",
+            "prompt_sha256": "6ddeb4657d84f1a4346b452ce7bb431404dbe1f05bdac62b54372628c9fa031e",
+            "decision_rule": "majority"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 2 found."
+              ],
+              "reasoning": "Short reasoning."
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "fail",
+              "confidence": "high",
+              "issues": [
+                "A problem reviewer 3 found."
+              ],
+              "reasoning": "Short reasoning."
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 1,
+              "needs_changes": 1,
+              "fail": 1,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "xK1hXGbPEOVCjkFTsXi8FQrPGwa3jFXLlLze5E2D/VCgnNP+ooeZg2ybdYq8CpCoqwsXPoG9uYP46fy+VXYRDw==",
+        "algorithm": "Ed25519",
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
+      },
+      "expect": {
+        "ok": false,
+        "reason": "signature"
+      }
+    }
+  ]
+}

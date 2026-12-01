@@ -1,6 +1,29 @@
 # Changelog
 
-## Unreleased (on main from Nov 10; not yet in a release)
+## 0.12.0 (unreleased)
+
+- **`review-3-pro`:** `ref.review({ tier: "review-3-pro", task, output })` asks for the top models from three AI
+  companies (by default Claude Fable 5.2, GPT-6 Astra and Gemini 4 Carbon); 2 of 3 decide, else `split`. Paid only,
+  $0.75 on Nov 29; until the service opens it to everyone, it answers before any payment that it isn't open yet.
+- **Its receipts are checked:** three votes, the majority rule, three different companies, and `unanimous` against the
+  votes. Tested against 13 signed review-3-pro vectors made by the server's own code at ce556b7
+  (`test/review3pro-vectors.test.mjs`; the generator is `scripts/gen-review3pro-vectors.mjs`, run from the server repo).
+- **Docs:** review-3 may name one model priced above Opus, at its plus price ($0.50 on Nov 29; two in one panel are
+  refused); `GET /reviewers` lists every tier's current price (review-5 is $1.00 since Nov 29). The tier types include
+  `review-3-pro`.
+
+## 0.11.0 (2026-11-28)
+
+- **`review-5`:** `ref.review({ tier: "review-5", task, output })` asks for five reviewers from five AI companies; 3 of
+  5 decide, else `split`. Paid only, with no free allowance; until the service opens it to everyone, it answers 503
+  ("isn't open yet") before any payment, so nothing is signed or charged. $0.35 at launch; `GET /reviewers` lists the
+  current price.
+- **Its receipts are checked:** `verifyReview` / `verifyReviewOutcome` accept the `review-5` tier and confirm five
+  votes, the majority rule, five reviewers from five different companies, and that `unanimous` matches the votes.
+  Tested against the server's 13 signed review-5 vectors (`test/review5-vectors.test.mjs`).
+- The tier types in `index.d.ts` include `review-5`.
+
+The fixes below were on main from Nov 10 and are in a release for the first time:
 
 - **An rps round with a reveal that isn't rock, paper or scissors** ("lizard", "Rock") now names that seat and
   isn't scored; it used to go to the second party, so a receipt where that party won with a non-move checked clean.
@@ -22,6 +45,11 @@
   names since Nov 9.
 - **Tests:** the cross-language vectors from agent-referee-python now run here too: 51 match receipts of every tier
   (with and without the seat), 6 series and 27 reviews.
+
+## 0.10.1 (2026-11-27)
+
+- **README only** (published from 0.10.0's files, not from main): a line saying paid use (USDC) is paused for now, so
+  paid calls are refused before any payment and nothing is charged; the free tools work as usual. No code change.
 
 ## 0.10.0 (2026-10-29)
 
