@@ -1,7 +1,7 @@
 {
   "generated_by": "3.0's gen-review3pro-vectors.mjs (adapted from agent-referee-server scripts/gen-review5-vectors.mjs at 06a62fb)",
   "tier": "review-3-pro",
-  "public_key": "5OqUbzqBxpTvPzs1yl+/FrBqEhe0Amq05zAEMTvpbXQ=",
+  "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k=",
   "task_sha256": "7a4f37922fe2e2e74cd88f73feb73f121d9558657ccacf48de314aa0d9834324",
   "output_sha256": "d0eb785f49c0b15292eb0dd89d487ee87a2b218721b2406a8141734f738d11dd",
   "notes": [
@@ -81,9 +81,9 @@
           },
           "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "INxHCgkztv6BcDFLVi3VTfA2Azmx/IyvEFxL3Re/W6mhcQPYXthAtGiOuo/SvO+/ieN0+h7iYHZQwxhW5OIDCA==",
+        "signature": "fFWcdxU6jTmr27OolWWCLVJ/6S+2fa8O6J9HpeVEr+IQ86Fc4gq/KojL3OABPR+qe/RqD5Hbk+51tfv3uPnxDQ==",
         "algorithm": "Ed25519",
-        "public_key": "5OqUbzqBxpTvPzs1yl+/FrBqEhe0Amq05zAEMTvpbXQ="
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
       },
       "expect": {
         "ok": true,
@@ -163,9 +163,9 @@
           },
           "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "/EHbL+ayK+agOb7q1wDbLcGJjRedIrEGOOMZKDK+Tb/XLtdr0XUasADq3APWkGNde0R6ehqGzNQdekW6M4BeAQ==",
+        "signature": "I7WsyTp0iv06B5vT9kqufivmQ1NAVyIjMSO+6wXUccOpjL0pqZYZ2NqUGOXZD3t9nLzW1v2KA3FCqk5I6q9ADA==",
         "algorithm": "Ed25519",
-        "public_key": "5OqUbzqBxpTvPzs1yl+/FrBqEhe0Amq05zAEMTvpbXQ="
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
       },
       "expect": {
         "ok": true,
@@ -244,9 +244,9 @@
           },
           "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "mHGAzmJdvrXbu1Ug4LIiBmZ/mgPf2pDkmeIVOq2bve11MWDPpTeGysK3R83qpgKiZOMZJC+u9xmu2zi38BmFDA==",
+        "signature": "xK1hXGbPEOVCjkFTsXi8FQrPGwa3jFXLlLze5E2D/VCgnNP+ooeZg2ybdYq8CpCoqwsXPoG9uYP46fy+VXYRDw==",
         "algorithm": "Ed25519",
-        "public_key": "5OqUbzqBxpTvPzs1yl+/FrBqEhe0Amq05zAEMTvpbXQ="
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
       },
       "expect": {
         "ok": true,
@@ -323,9 +323,9 @@
           },
           "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "INxHCgkztv6BcDFLVi3VTfA2Azmx/IyvEFxL3Re/W6mhcQPYXthAtGiOuo/SvO+/ieN0+h7iYHZQwxhW5OIDCA==",
+        "signature": "fFWcdxU6jTmr27OolWWCLVJ/6S+2fa8O6J9HpeVEr+IQ86Fc4gq/KojL3OABPR+qe/RqD5Hbk+51tfv3uPnxDQ==",
         "algorithm": "Ed25519",
-        "public_key": "5OqUbzqBxpTvPzs1yl+/FrBqEhe0Amq05zAEMTvpbXQ="
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
       },
       "expect": {
         "ok": false,
@@ -402,9 +402,9 @@
           },
           "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "INxHCgkztv6BcDFLVi3VTfA2Azmx/IyvEFxL3Re/W6mhcQPYXthAtGiOuo/SvO+/ieN0+h7iYHZQwxhW5OIDCA==",
+        "signature": "fFWcdxU6jTmr27OolWWCLVJ/6S+2fa8O6J9HpeVEr+IQ86Fc4gq/KojL3OABPR+qe/RqD5Hbk+51tfv3uPnxDQ==",
         "algorithm": "Ed25519",
-        "public_key": "5OqUbzqBxpTvPzs1yl+/FrBqEhe0Amq05zAEMTvpbXQ="
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
       },
       "expect": {
         "ok": false,
@@ -483,9 +483,9 @@
           },
           "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "xhWDp13Y4gwbQaOJs1/ifkvR2offy0WaR2VDk9qBdw6QAU0suCeluSrHwQ9uZGQnXmc0PMR8BgCL4UE9Ac3/BQ==",
+        "signature": "2Wy+OoCrStg34VskIlrpF34r8kryssInuEHboam5g/FcfKGIT8YYMBsV+aRoBerC76ZGF929jZE9cLsOXMJXAg==",
         "algorithm": "Ed25519",
-        "public_key": "5OqUbzqBxpTvPzs1yl+/FrBqEhe0Amq05zAEMTvpbXQ="
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
       },
       "expect": {
         "ok": false,
@@ -562,9 +562,9 @@
           },
           "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "0vjUaeuN6EnHJ2ZlZl91QgJd0yXIXuI+HXAzD4ssYMmeBuHmpR3mtrG0YZcEyRoXz5nc3FekYJyHFT6LHexFCQ==",
+        "signature": "EF4lj99VKnLSU4ma+1w+LLU/lftfgfmd7itRD7CCv3Gmglei/4pHykToZT/npRFdWjU+M/rkfjUGzluBfKRPAw==",
         "algorithm": "Ed25519",
-        "public_key": "5OqUbzqBxpTvPzs1yl+/FrBqEhe0Amq05zAEMTvpbXQ="
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
       },
       "expect": {
         "ok": false,
@@ -632,13 +632,13 @@
           },
           "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "8PoRd/HpoBo8AdRDLMkrrHVkBk8h8ctNjMEGQWXM3GqqYVBmc80H1qarC4CxIKFn0Dv4+rlQExtks1iT57suAw==",
+        "signature": "r1DmyrQMyr1fVPLIW0zZz4+0igLemLbiFvtcE5iApfg/YzGe8ZEaf1rxvDFhF4m6FQsu0Ixd4iH+rsJ6SQ5ODA==",
         "algorithm": "Ed25519",
-        "public_key": "5OqUbzqBxpTvPzs1yl+/FrBqEhe0Amq05zAEMTvpbXQ="
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
       },
       "expect": {
         "ok": false,
-        "reason": "expected 5 votes"
+        "reason": "expected 3 votes"
       }
     },
     {
@@ -711,9 +711,9 @@
           },
           "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "SFxbi+Ss9smQe2etzAr39JcEF52GNIF4OeEI9S0MJ2rKN8WLkZuDEfT3dsges5gQKlVz5DoaXt3XJxrqEFwyAQ==",
+        "signature": "brs+rYDCeJXaEfaKly2h6dCyLH18G6r3LMJci7mH7YPpbr6bFQDd7QgieMahyKSYrljvFQGLKdhUzhAvFHgoAg==",
         "algorithm": "Ed25519",
-        "public_key": "5OqUbzqBxpTvPzs1yl+/FrBqEhe0Amq05zAEMTvpbXQ="
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
       },
       "expect": {
         "ok": false,
@@ -790,13 +790,13 @@
           },
           "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "EBWu556IsvmFy+ZvzrzTjMNUgeXJjIRtwVIdKpRVNX50UeFyxhCJTg52ldBlY0ghaPAeFV26p/kN1R+UP1FxBQ==",
+        "signature": "epFaz6ziHGuoDQ5NW1DjLBMoFREdZ5qsBjUDsBu1zOJ/L8Mxs8mUNtm9TZtTrlKVGUSfezDesacsYNaHtR+xAw==",
         "algorithm": "Ed25519",
-        "public_key": "5OqUbzqBxpTvPzs1yl+/FrBqEhe0Amq05zAEMTvpbXQ="
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
       },
       "expect": {
         "ok": false,
-        "reason": "reviewers not from five companies"
+        "reason": "reviewers not from three companies"
       }
     },
     {
@@ -869,9 +869,9 @@
           },
           "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "/bgNsUq38jEiWbuSMgWg3OXl7qYl+29go1537z46C25XCLYgJvXmFaWfbGJmc1BasUcS4rTtQqLrGjPHOansCA==",
+        "signature": "VYgx1PAqngQhPFS6BM5a8L6pr7iizwIoBKjHC5CM6rUB2GT0XFr/IQfFKpZLzwQMeF8QKG3pQIWm+XTMSEjSBQ==",
         "algorithm": "Ed25519",
-        "public_key": "5OqUbzqBxpTvPzs1yl+/FrBqEhe0Amq05zAEMTvpbXQ="
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
       },
       "expect": {
         "ok": false,
@@ -948,9 +948,9 @@
           },
           "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "spCxOJ5yh2YI2U5+7ds72lSpVcYvnZsqaBp7vbwqUR7orXFgy3ZxSY2VnhRhZvRRtyrwDQVQBlkKr8F6EUPFDw==",
+        "signature": "YKtmnlcyZlQLN5zpnsm/QGEHFNAIDx9T3ep83D70auSbLvmkrUju8DPT41rqlWMvs/wQINZUqSYjSUcMn62lDg==",
         "algorithm": "Ed25519",
-        "public_key": "5OqUbzqBxpTvPzs1yl+/FrBqEhe0Amq05zAEMTvpbXQ="
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
       },
       "expect": {
         "ok": false,
@@ -1029,9 +1029,9 @@
           },
           "note": "A review records what these AI models said about this exact task and output, both chosen by the agent that paid. It is not a guarantee the output is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "mHGAzmJdvrXbu1Ug4LIiBmZ/mgPf2pDkmeIVOq2bve11MWDPpTeGysK3R83qpgKiZOMZJC+u9xmu2zi38BmFDA==",
+        "signature": "xK1hXGbPEOVCjkFTsXi8FQrPGwa3jFXLlLze5E2D/VCgnNP+ooeZg2ybdYq8CpCoqwsXPoG9uYP46fy+VXYRDw==",
         "algorithm": "Ed25519",
-        "public_key": "5OqUbzqBxpTvPzs1yl+/FrBqEhe0Amq05zAEMTvpbXQ="
+        "public_key": "EaEBZWjfVYi362P/4BEuiF5RUAjkgEqLkSv8kKcJ7/k="
       },
       "expect": {
         "ok": false,

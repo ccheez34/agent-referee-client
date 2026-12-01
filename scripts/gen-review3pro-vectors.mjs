@@ -1,9 +1,10 @@
 // review-3-pro vectors, adapted by 3.0 from gen-review5-vectors.mjs (server 06a62fb): three top models from three
 // companies, a verdict by 2 of 3, else split. Shared test vectors, same method:
 // computed by the server's own code so the JS and Python clients and the MCP are tested against the same bytes. Run
-// again whenever the format changes:
+// again whenever the format changes, from the server repo's root (it imports ../src/*.ts), with this file copied
+// into the server's scripts/ folder:
 //
-//   node scripts/gen-review5-vectors.mjs test/fixtures/review5-vectors.json
+//   node --experimental-strip-types scripts/gen-review3pro-vectors.mjs test/fixtures/review3pro-vectors.json
 //
 // Every receipt is signed with a throwaway key made for this run (its public key is in the file). Each case says what a
 // verifier given that receipt plus the listed task and output must conclude: ok, or not ok and why.
@@ -51,10 +52,10 @@ await add("wrong-task", "A different task.", pass, { task: task + " ", output },
 await add("bad-verdict", "Signed, but result.verdict doesn't follow from the three votes.", { ...split, result: { ...split.result, verdict: "pass" } }, given, { ok: false, reason: "verdict doesn't recompute" });
 const t = { ...pass.result.tally, pass: pass.result.tally.pass - 1, fail: 1 };
 await add("bad-tally", "Signed, but the tally doesn't count the votes.", { ...pass, result: { ...pass.result, tally: t } }, given, { ok: false, reason: "tally doesn't recompute" });
-await add("two-votes", "Signed, but two votes and two models: the server never signs fewer than three.", { ...pass, votes: pass.votes.slice(0, 2), reviewers: { ...pass.reviewers, models: models.slice(0, 2) } }, given, { ok: false, reason: "expected 5 votes" });
+await add("two-votes", "Signed, but two votes and two models: the server never signs fewer than three.", { ...pass, votes: pass.votes.slice(0, 2), reviewers: { ...pass.reviewers, models: models.slice(0, 2) } }, given, { ok: false, reason: "expected 3 votes" });
 await add("votes-models-differ", "Signed, but votes[2].model isn't reviewers.models[2].", { ...pass, votes: pass.votes.map((v, i) => (i === 2 ? { ...v, model: "qwen/qwen3.8-max-0902" } : v)) }, given, { ok: false, reason: "vote model differs from reviewers.models" });
 const two = ["claude-fable-5-2", "claude-opus-5-5", models[2]];
-await add("same-company", "Signed, but two reviewers from one company (Anthropic twice).", { ...pass, reviewers: { ...pass.reviewers, models: two }, votes: pass.votes.map((v, i) => ({ ...v, model: two[i] })) }, given, { ok: false, reason: "reviewers not from five companies" });
+await add("same-company", "Signed, but two reviewers from one company (Anthropic twice).", { ...pass, reviewers: { ...pass.reviewers, models: two }, votes: pass.votes.map((v, i) => ({ ...v, model: two[i] })) }, given, { ok: false, reason: "reviewers not from three companies" });
 await add("wrong-rule", "Signed, but decision_rule isn't majority.", { ...pass, reviewers: { ...pass.reviewers, decision_rule: "single" } }, given, { ok: false, reason: "review-3-pro takes the majority rule" });
 await add("tier-review-5", "Three votes, but tier says review-5.", { ...pass, tier: "review-5" }, given, { ok: false, reason: "expected 5 votes for review-5" });
 

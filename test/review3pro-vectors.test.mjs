@@ -1,4 +1,4 @@
-// The review-3-pro vectors from the server's own code at 06a62fb (3.0's generator adapted from 5.0's, review3pro-vectors.json ef23773dabce): every valid case
+// The review-3-pro vectors from the server's own code (3.0's generator adapted from 5.0's, review3pro-vectors.json 08eeddb3a5ec, regenerated at server ce556b7): every valid case
 // passes verifySignature and verifyReviewOutcome with its own task and output; every bad case is refused by one of them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -44,7 +44,7 @@ test("review-3-pro: the client sends it to /review-3-pro and checks the answer; 
 
 test("review-3-pro: a unanimous flag that doesn't match the three votes is refused (no vector has one; made here)", async () => {
   const c = structuredClone(v.cases.find((x) => x.id === "valid-pass"));
-  c.receipt.payload.result.unanimous = true; // 4 pass + 1 needs_changes is not unanimous
+  c.receipt.payload.result.unanimous = true; // 2 pass + 1 needs_changes is not unanimous
   const out = await verifyReviewOutcome(c.receipt, { task: c.given.task, output: c.given.output });
   assert.equal(out.ok, false);
   assert.ok(out.problems.some((p) => /unanimous/.test(p)), out.problems.join("; "));
