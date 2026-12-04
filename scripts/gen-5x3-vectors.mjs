@@ -1,5 +1,5 @@
 // review-5x3 and review-5x3-max vectors, by 3.0 on the pattern of gen-review3pro-vectors.mjs: computed by the server's
-// own code (src/multipart.ts as in claud's server folder on Dec 4, with review-5x3; not checked against a commit) so the clients and the MCP are tested
+// own code (src/multipart.ts; the fixture's payloads are identical to a run on agent-referee-server main c948972, Dec 4) so the clients and the MCP are tested
 // against the same bytes. The fixture in this repo was made with it on Dec 4. Run again whenever the format changes,
 // from a folder beside the server repo as the import path below says, or edit `srv` to point at its src/:
 //
