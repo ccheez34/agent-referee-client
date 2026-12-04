@@ -1,6 +1,6 @@
 {
-  "generated_by": "work/3.0/client-0.13.0-2026-12-04/gen-5x3-vectors.mjs with agent-referee-server/src/multipart.ts",
-  "public_key": "W8xpS+MrQJ6RTdrjoKY15HLRA0yemYlg3SxFZFfLpMc=",
+  "generated_by": "scripts/gen-5x3-vectors.mjs with agent-referee-server/src/multipart.ts",
+  "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc=",
   "models": [
     "claude-fable-5-2",
     "openai/gpt-6-astra",
@@ -157,9 +157,9 @@
           },
           "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "yiRr28xUEbHCT5ef3wt8abUEHh7l5sqKwKNRVzIt9kp5S2FXUV7+Tu7+Dcgnn4y1q+NyPrNUp5Ncru/5CGAEBg==",
+        "signature": "x62kiMGF/XvTEe56+rNzr2bsV87cb5354jWGcMsm2M23OccCxJGHFlV4cMi6K0fwUyA05f4dKl8eh3GQvP+BCw==",
         "algorithm": "Ed25519",
-        "public_key": "W8xpS+MrQJ6RTdrjoKY15HLRA0yemYlg3SxFZFfLpMc="
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
       },
       "expect": {
         "ok": true,
@@ -314,9 +314,9 @@
           },
           "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "I7T+2pIOdHg4MAe8bmiDarCJeByBw3JlEUGII3mI7tu8izfDS4H08NPiTrGvXJbdkpUcSK2Rqmu0sWxizB7QAQ==",
+        "signature": "4KrBDVQt5pv82jhd30RCrrlAxQebAAkQcI0+Pbw3Nts8Aj5b1CypNxkNN2Hzb+loze9VpAGLqL0Inv8fvSYtCw==",
         "algorithm": "Ed25519",
-        "public_key": "W8xpS+MrQJ6RTdrjoKY15HLRA0yemYlg3SxFZFfLpMc="
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
       },
       "expect": {
         "ok": true,
@@ -453,9 +453,9 @@
           },
           "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "LwztsU0fFgWkJT4vq7UeU35VPObD2sAn+p14VRek7xe5G+JOiRNB7SkwwzRGJ7/OYyoOKDhYU3qIRX5rNf6BAw==",
+        "signature": "BHl7LKbV2wasOxb4GSdvJxrDcVstQpLcVYZOWcG2ERpecjJBhyqmCWipkewaLdlnWL7jXadjUaCanAmu+qpTCw==",
         "algorithm": "Ed25519",
-        "public_key": "W8xpS+MrQJ6RTdrjoKY15HLRA0yemYlg3SxFZFfLpMc="
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
       },
       "expect": {
         "ok": true,
@@ -592,9 +592,9 @@
           },
           "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "/mQAL6L4gOQn6octrTWA4R4Y1Y8tRt4pQ9ERr5BHgK5NwIIixD6u4QRS5OfiYPBRrjRe8Lza/l6pT9OvMxVbCQ==",
+        "signature": "adKNR6X7url2b5nBLfot9ZrQxGqUYNztmt4uwnCEGWdIsimARxNm9hQy9VBHDxZAR3lHOQebL06C04pMvAbLAw==",
         "algorithm": "Ed25519",
-        "public_key": "W8xpS+MrQJ6RTdrjoKY15HLRA0yemYlg3SxFZFfLpMc="
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
       },
       "expect": {
         "ok": true,
@@ -717,9 +717,9 @@
           },
           "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "NrO9dCt6lMwknQdywNvGBFPeyOYSxsf0l6EEvUvOWdkKZo8YWy2SayqcdYVImgmPjUZ9RqtyQVVDdp0edylACA==",
+        "signature": "xZPta0LKLDkf+pn7VPFZqP04EqvrhxHlO38dIp5MuQMgqQ4/oyjt6aMbA1O8FuLc7OwIEGwAdbyOrDRiaxL7Dg==",
         "algorithm": "Ed25519",
-        "public_key": "W8xpS+MrQJ6RTdrjoKY15HLRA0yemYlg3SxFZFfLpMc="
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
       },
       "expect": {
         "ok": false
@@ -851,9 +851,9 @@
           },
           "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "aOudveC78ZvcbYHr/4ELcOOUK18LlUdxBcdSVyYOmVHbNsAl3J04UlyA/hLLt2TfM+yG2TISIlQ2pIzBpMKYDA==",
+        "signature": "7KKClgk1VbWEoe2RWH8Nsd997/btuefhXmkVljmzxixg/BKHbvLIrUicAR+6BVAikm5MPOArIpp8UAEEFtaNDA==",
         "algorithm": "Ed25519",
-        "public_key": "W8xpS+MrQJ6RTdrjoKY15HLRA0yemYlg3SxFZFfLpMc="
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
       },
       "expect": {
         "ok": false
@@ -1007,9 +1007,9 @@
           },
           "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "Oof7Zh/MXMCrpz9Tc+DTOdBs0eP0pHmSj1gsDECvsrxBH0BAmFR1ewSo7ieShNwXxmQN9E/CaKKaDcR5yHwHBw==",
+        "signature": "HnA849TSud/sOsUuocX/atlBhyRfJuPL7etIkI/xDaLSFTMqRJeh1d20tush+MO7ONLXsGuG6NkEFU8oMAT9BA==",
         "algorithm": "Ed25519",
-        "public_key": "W8xpS+MrQJ6RTdrjoKY15HLRA0yemYlg3SxFZFfLpMc="
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
       },
       "expect": {
         "ok": false
@@ -1141,9 +1141,9 @@
           },
           "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "6MXKlc8yh/RD1/QlWkaXHc3FmWVbnK+80TwLQNvHNrHZeQKCujahXc9CpbCgJXkD3kEjngo90hM6tH8PE8mVDg==",
+        "signature": "j69Rl4CknxZxpDMxxl+D5QtyZPrP7qYFModv4EInoj80fo953VQeo29IxwwNGbj/cwesszSKjbw8k0flBvwiAw==",
         "algorithm": "Ed25519",
-        "public_key": "W8xpS+MrQJ6RTdrjoKY15HLRA0yemYlg3SxFZFfLpMc="
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
       },
       "expect": {
         "ok": false
@@ -1293,9 +1293,9 @@
           },
           "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "DdhookBtjRp8Fmmp0hAhYTzDYngYX40egyHYOn4EvVcf95scYq9pzxZ0iNX51OxXfQZaveONE/YUT6yOQ2wVCA==",
+        "signature": "AsnPTJBYBc43AZxMzERV5m6V9FXk9AbG+f/Wi+uOPC4K02wyfCSlQ54U8fwWHmUers2H53LP1UWbWW9XVKEXDA==",
         "algorithm": "Ed25519",
-        "public_key": "W8xpS+MrQJ6RTdrjoKY15HLRA0yemYlg3SxFZFfLpMc="
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
       },
       "expect": {
         "ok": false
@@ -1449,9 +1449,9 @@
           },
           "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "QA27aDVos03h22PVKyJ0fV/wsR8OwIKiP9SYCXUwYT6B8VjPKxdexzbSL33OzScpjclOYx1CErxbHbEYtWkeDw==",
+        "signature": "16tmlViCMPNgS3cJzmdxOuWqXxqzUupbPEuHDWmwhSEHsLICkwfLBHxqjFsRwt7NcjEYu4ZzR47epIXPTvIyBw==",
         "algorithm": "Ed25519",
-        "public_key": "W8xpS+MrQJ6RTdrjoKY15HLRA0yemYlg3SxFZFfLpMc="
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
       },
       "expect": {
         "ok": false
@@ -1583,9 +1583,9 @@
           },
           "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "X0xVLwvy6Ii68Bg4C99d18Oci7fNV3Dd9E7VKhk7/x2ZfEXN6LUbpWrVYFtudwk+wkK2CXDIwnGroteO6gWzBA==",
+        "signature": "7OfXwMyQalHBO/L6uXoYVN0Lg/0mJUCtRg5LWBfX9nZKv5K14OIsB7pFpXoFvmQZdZMUnt1RaxUcEWbQxIooDA==",
         "algorithm": "Ed25519",
-        "public_key": "W8xpS+MrQJ6RTdrjoKY15HLRA0yemYlg3SxFZFfLpMc="
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
       },
       "expect": {
         "ok": false
@@ -1711,9 +1711,727 @@
           },
           "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
         },
-        "signature": "GRM4WUvG5zleJBeVCR6+g+HYgkGh3EDgvXQWhu1OoIrUzCCXdiIaUyurcvMPptecqZv8PNZ/6jvbcktw3NR2Cw==",
+        "signature": "OBsr85/yBfMrFk+me0IBlLLyDYjoVzRTvqeLCXKrX/3sPicva0Ox1N1Sf+ctnEU5n1LqBmR8rDVGM45o4OCXAA==",
         "algorithm": "Ed25519",
-        "public_key": "W8xpS+MrQJ6RTdrjoKY15HLRA0yemYlg3SxFZFfLpMc="
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "id": "not-majority",
+      "what": "review-5x3 naming a decision rule other than majority",
+      "given": {
+        "task": "Review the three parts of the change: every claim must match the code, and the tests must cover each refusal.",
+        "pieces": [
+          {
+            "name": "code",
+            "text": "export const add = (a, b) => a + b;\n"
+          },
+          {
+            "name": "tests",
+            "text": "assert.equal(add(1, 2), 3);\r\n"
+          },
+          {
+            "text": "Notes: 漢字 and 😀 count as UTF-16 code units."
+          }
+        ]
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "receipt_format": "review-multi-v1",
+          "review_id": "f1e2d3c4b5a6f1e2d3c4b5a6",
+          "tier": "review-5x3",
+          "created_at": "2026-12-04T22:00:00.000Z",
+          "payer": null,
+          "funding": "team",
+          "title": "5x3 vector",
+          "task_sha256": "68ab458f45c58e1a2366b619f8fd303e3a2434eab2a296f3927b7db455831f2f",
+          "pieces": [
+            {
+              "index": 1,
+              "name": "code",
+              "sha256": "4a381860447226426a116b024081641b32f9b6c4f7c2c5d3cb86987e85c8ae33",
+              "chars": 36
+            },
+            {
+              "index": 2,
+              "name": "tests",
+              "sha256": "6ff25e295e8de1483cf81aa76e0a3b110252b5271c7f7d1eb6b58724290e2695",
+              "chars": 29
+            },
+            {
+              "index": 3,
+              "name": "",
+              "sha256": "2a8d34d1d190d448e7b0133da9acb49d69e2649659c76907a784139c2b18b7e6",
+              "chars": 44
+            }
+          ],
+          "pieces_sha256": "5806ae178dd98912547ccc3792b606ffab8f6f9c0d040b6b97794c815df4df3f",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon",
+              "x-ai/grok-4.7",
+              "moonshotai/kimi-k3.1-pro"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v4-multi",
+            "prompt_sha256": "622ca462ecb0cf966f8a5abc1fe47b58cdd7c123f2b18233bc65e5c3061e122d",
+            "decision_rule": "unanimous"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 1
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 4,
+              "model": "x-ai/grok-4.7",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "[piece 1] problem from reviewer 4"
+              ],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 5,
+              "model": "moonshotai/kimi-k3.1-pro",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 4,
+              "needs_changes": 1,
+              "fail": 0,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "MwShcaTEb7lKhEjsYQAezyK7Qv0V5M6BO5XOx7M6gtfiuXQTQB2Pv+B6pU/xum83kO3g/3iU9OEue/F3aMiBBQ==",
+        "algorithm": "Ed25519",
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "id": "wrong-tally",
+      "what": "review-5x3 whose tally doesn't count its votes (3 pass, 2 needs_changes for a 4-1 vote)",
+      "given": {
+        "task": "Review the three parts of the change: every claim must match the code, and the tests must cover each refusal.",
+        "pieces": [
+          {
+            "name": "code",
+            "text": "export const add = (a, b) => a + b;\n"
+          },
+          {
+            "name": "tests",
+            "text": "assert.equal(add(1, 2), 3);\r\n"
+          },
+          {
+            "text": "Notes: 漢字 and 😀 count as UTF-16 code units."
+          }
+        ]
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "receipt_format": "review-multi-v1",
+          "review_id": "f1e2d3c4b5a6f1e2d3c4b5a6",
+          "tier": "review-5x3",
+          "created_at": "2026-12-04T22:00:00.000Z",
+          "payer": null,
+          "funding": "team",
+          "title": "5x3 vector",
+          "task_sha256": "68ab458f45c58e1a2366b619f8fd303e3a2434eab2a296f3927b7db455831f2f",
+          "pieces": [
+            {
+              "index": 1,
+              "name": "code",
+              "sha256": "4a381860447226426a116b024081641b32f9b6c4f7c2c5d3cb86987e85c8ae33",
+              "chars": 36
+            },
+            {
+              "index": 2,
+              "name": "tests",
+              "sha256": "6ff25e295e8de1483cf81aa76e0a3b110252b5271c7f7d1eb6b58724290e2695",
+              "chars": 29
+            },
+            {
+              "index": 3,
+              "name": "",
+              "sha256": "2a8d34d1d190d448e7b0133da9acb49d69e2649659c76907a784139c2b18b7e6",
+              "chars": 44
+            }
+          ],
+          "pieces_sha256": "5806ae178dd98912547ccc3792b606ffab8f6f9c0d040b6b97794c815df4df3f",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon",
+              "x-ai/grok-4.7",
+              "moonshotai/kimi-k3.1-pro"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v4-multi",
+            "prompt_sha256": "622ca462ecb0cf966f8a5abc1fe47b58cdd7c123f2b18233bc65e5c3061e122d",
+            "decision_rule": "majority"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 1
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 4,
+              "model": "x-ai/grok-4.7",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "[piece 1] problem from reviewer 4"
+              ],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 5,
+              "model": "moonshotai/kimi-k3.1-pro",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 3,
+              "needs_changes": 2,
+              "fail": 0,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "kt6fMAGykenBZ9eaXwsJjB6XfP07GENXmoDx50FtYKyQbJ6qx45hIE3+hncDfxksa6TSWBd5QcsPrPqwg9TlAQ==",
+        "algorithm": "Ed25519",
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "id": "wrong-unanimous",
+      "what": "review-5x3 calling a 4-1 vote unanimous",
+      "given": {
+        "task": "Review the three parts of the change: every claim must match the code, and the tests must cover each refusal.",
+        "pieces": [
+          {
+            "name": "code",
+            "text": "export const add = (a, b) => a + b;\n"
+          },
+          {
+            "name": "tests",
+            "text": "assert.equal(add(1, 2), 3);\r\n"
+          },
+          {
+            "text": "Notes: 漢字 and 😀 count as UTF-16 code units."
+          }
+        ]
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "receipt_format": "review-multi-v1",
+          "review_id": "f1e2d3c4b5a6f1e2d3c4b5a6",
+          "tier": "review-5x3",
+          "created_at": "2026-12-04T22:00:00.000Z",
+          "payer": null,
+          "funding": "team",
+          "title": "5x3 vector",
+          "task_sha256": "68ab458f45c58e1a2366b619f8fd303e3a2434eab2a296f3927b7db455831f2f",
+          "pieces": [
+            {
+              "index": 1,
+              "name": "code",
+              "sha256": "4a381860447226426a116b024081641b32f9b6c4f7c2c5d3cb86987e85c8ae33",
+              "chars": 36
+            },
+            {
+              "index": 2,
+              "name": "tests",
+              "sha256": "6ff25e295e8de1483cf81aa76e0a3b110252b5271c7f7d1eb6b58724290e2695",
+              "chars": 29
+            },
+            {
+              "index": 3,
+              "name": "",
+              "sha256": "2a8d34d1d190d448e7b0133da9acb49d69e2649659c76907a784139c2b18b7e6",
+              "chars": 44
+            }
+          ],
+          "pieces_sha256": "5806ae178dd98912547ccc3792b606ffab8f6f9c0d040b6b97794c815df4df3f",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon",
+              "x-ai/grok-4.7",
+              "moonshotai/kimi-k3.1-pro"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v4-multi",
+            "prompt_sha256": "622ca462ecb0cf966f8a5abc1fe47b58cdd7c123f2b18233bc65e5c3061e122d",
+            "decision_rule": "majority"
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 1
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 4,
+              "model": "x-ai/grok-4.7",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "[piece 1] problem from reviewer 4"
+              ],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 5,
+              "model": "moonshotai/kimi-k3.1-pro",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 4,
+              "needs_changes": 1,
+              "fail": 0,
+              "cannot_assess": 0
+            },
+            "unanimous": true
+          },
+          "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "Qs+rSqgv5FEWA1qJ5CaDsX5vrFPSt33jPDYsnII4QOapt47IcZ57sTGpBRY4C9kvS/6f3pevQeo0zuuxCy87AA==",
+        "algorithm": "Ed25519",
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "id": "max-effort-bad-max-tokens",
+      "what": "review-5x3-max with an answer room of 0 for one model",
+      "given": {
+        "task": "Review the three parts of the change: every claim must match the code, and the tests must cover each refusal.",
+        "pieces": [
+          {
+            "name": "code",
+            "text": "export const add = (a, b) => a + b;\n"
+          },
+          {
+            "name": "tests",
+            "text": "assert.equal(add(1, 2), 3);\r\n"
+          },
+          {
+            "text": "Notes: 漢字 and 😀 count as UTF-16 code units."
+          }
+        ]
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "receipt_format": "review-multi-v1",
+          "review_id": "f1e2d3c4b5a6f1e2d3c4b5a6",
+          "tier": "review-5x3-max",
+          "created_at": "2026-12-04T22:00:00.000Z",
+          "payer": null,
+          "funding": "team",
+          "title": "5x3 vector",
+          "task_sha256": "68ab458f45c58e1a2366b619f8fd303e3a2434eab2a296f3927b7db455831f2f",
+          "pieces": [
+            {
+              "index": 1,
+              "name": "code",
+              "sha256": "4a381860447226426a116b024081641b32f9b6c4f7c2c5d3cb86987e85c8ae33",
+              "chars": 36
+            },
+            {
+              "index": 2,
+              "name": "tests",
+              "sha256": "6ff25e295e8de1483cf81aa76e0a3b110252b5271c7f7d1eb6b58724290e2695",
+              "chars": 29
+            },
+            {
+              "index": 3,
+              "name": "",
+              "sha256": "2a8d34d1d190d448e7b0133da9acb49d69e2649659c76907a784139c2b18b7e6",
+              "chars": 44
+            }
+          ],
+          "pieces_sha256": "5806ae178dd98912547ccc3792b606ffab8f6f9c0d040b6b97794c815df4df3f",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon",
+              "x-ai/grok-4.7",
+              "moonshotai/kimi-k3.1-pro"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v4-multi",
+            "prompt_sha256": "622ca462ecb0cf966f8a5abc1fe47b58cdd7c123f2b18233bc65e5c3061e122d",
+            "decision_rule": "majority",
+            "efforts": {
+              "claude-fable-5-2": {
+                "level": "high",
+                "max_tokens": 24000
+              },
+              "openai/gpt-6-astra": {
+                "level": "high",
+                "max_tokens": 24000
+              },
+              "google/gemini-4-carbon": {
+                "level": "medium",
+                "max_tokens": 16000
+              },
+              "x-ai/grok-4.7": {
+                "level": "high",
+                "max_tokens": 0
+              },
+              "moonshotai/kimi-k3.1-pro": {
+                "level": "high",
+                "max_tokens": 24000
+              }
+            }
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 1
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 4,
+              "model": "x-ai/grok-4.7",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "[piece 1] problem from reviewer 4"
+              ],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 5,
+              "model": "moonshotai/kimi-k3.1-pro",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 4,
+              "needs_changes": 1,
+              "fail": 0,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "rI/z1HvZeoD3YKkqfAhHA8a1nIGJ4ot2H9ABRE/dM8gCxYA5u0DphqAQbekHHqMTxw1//0uonujeJYwP4oQJCg==",
+        "algorithm": "Ed25519",
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "id": "max-effort-off-panel",
+      "what": "review-5x3-max whose efforts also name a model off the panel",
+      "given": {
+        "task": "Review the three parts of the change: every claim must match the code, and the tests must cover each refusal.",
+        "pieces": [
+          {
+            "name": "code",
+            "text": "export const add = (a, b) => a + b;\n"
+          },
+          {
+            "name": "tests",
+            "text": "assert.equal(add(1, 2), 3);\r\n"
+          },
+          {
+            "text": "Notes: 漢字 and 😀 count as UTF-16 code units."
+          }
+        ]
+      },
+      "receipt": {
+        "payload": {
+          "type": "review",
+          "service": "Agent Referee",
+          "receipt_format": "review-multi-v1",
+          "review_id": "f1e2d3c4b5a6f1e2d3c4b5a6",
+          "tier": "review-5x3-max",
+          "created_at": "2026-12-04T22:00:00.000Z",
+          "payer": null,
+          "funding": "team",
+          "title": "5x3 vector",
+          "task_sha256": "68ab458f45c58e1a2366b619f8fd303e3a2434eab2a296f3927b7db455831f2f",
+          "pieces": [
+            {
+              "index": 1,
+              "name": "code",
+              "sha256": "4a381860447226426a116b024081641b32f9b6c4f7c2c5d3cb86987e85c8ae33",
+              "chars": 36
+            },
+            {
+              "index": 2,
+              "name": "tests",
+              "sha256": "6ff25e295e8de1483cf81aa76e0a3b110252b5271c7f7d1eb6b58724290e2695",
+              "chars": 29
+            },
+            {
+              "index": 3,
+              "name": "",
+              "sha256": "2a8d34d1d190d448e7b0133da9acb49d69e2649659c76907a784139c2b18b7e6",
+              "chars": 44
+            }
+          ],
+          "pieces_sha256": "5806ae178dd98912547ccc3792b606ffab8f6f9c0d040b6b97794c815df4df3f",
+          "reviewers": {
+            "models": [
+              "claude-fable-5-2",
+              "openai/gpt-6-astra",
+              "google/gemini-4-carbon",
+              "x-ai/grok-4.7",
+              "moonshotai/kimi-k3.1-pro"
+            ],
+            "temperature": null,
+            "format_version": "agent-referee-review-v4-multi",
+            "prompt_sha256": "622ca462ecb0cf966f8a5abc1fe47b58cdd7c123f2b18233bc65e5c3061e122d",
+            "decision_rule": "majority",
+            "efforts": {
+              "claude-fable-5-2": {
+                "level": "high",
+                "max_tokens": 24000
+              },
+              "openai/gpt-6-astra": {
+                "level": "high",
+                "max_tokens": 24000
+              },
+              "google/gemini-4-carbon": {
+                "level": "medium",
+                "max_tokens": 16000
+              },
+              "x-ai/grok-4.7": {
+                "level": "high",
+                "max_tokens": 24000
+              },
+              "moonshotai/kimi-k3.1-pro": {
+                "level": "high",
+                "max_tokens": 24000
+              },
+              "someone/else": {
+                "level": "high",
+                "max_tokens": 24000
+              }
+            }
+          },
+          "votes": [
+            {
+              "reviewer": 1,
+              "model": "claude-fable-5-2",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 1
+            },
+            {
+              "reviewer": 2,
+              "model": "openai/gpt-6-astra",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 3,
+              "model": "google/gemini-4-carbon",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 4,
+              "model": "x-ai/grok-4.7",
+              "verdict": "needs_changes",
+              "confidence": "high",
+              "issues": [
+                "[piece 1] problem from reviewer 4"
+              ],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            },
+            {
+              "reviewer": 5,
+              "model": "moonshotai/kimi-k3.1-pro",
+              "verdict": "pass",
+              "confidence": "high",
+              "issues": [],
+              "reasoning": "Short reasoning.",
+              "issues_dropped": 0
+            }
+          ],
+          "result": {
+            "verdict": "pass",
+            "tally": {
+              "pass": 4,
+              "needs_changes": 1,
+              "fail": 0,
+              "cannot_assess": 0
+            },
+            "unanimous": false
+          },
+          "note": "A review records what these AI models said about this exact task and these exact pieces, all chosen by the agent that paid. Each reviewer read every piece in one call. It is not a guarantee the work is correct. Reviewers saw only the text (no tools, web or code execution), and a review is one sample: running it again can give a different verdict."
+        },
+        "signature": "qOpa470RmsuvTKNyyXeWCnKg820gJLOJrTUon5f4ioBPiUVG1yL4e1x/Vzs7yHrJD8JzREdC9H+OF4hnoYoBDw==",
+        "algorithm": "Ed25519",
+        "public_key": "fsBntED969ipDOmH/lY+Xo94EKDDIgAIQM3eM8bmvYc="
       },
       "expect": {
         "ok": false

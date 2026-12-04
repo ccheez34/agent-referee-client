@@ -1,5 +1,7 @@
 // review-5x3 and review-5x3-max receipts (review-multi-v1), checked against vectors made by the server's own receipt code
-// (test/fixtures/review-5x3-vectors.json, from 3.0's gen-5x3-vectors.mjs run on agent-referee-server's multipart.ts).
+// (test/fixtures/review-5x3-vectors.json, from scripts/gen-5x3-vectors.mjs run on agent-referee-server's src/multipart.ts:
+// each failing vector is the service's own payload with one rule broken, then signed, so the signature checks out and
+// only that rule can fail it).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -14,7 +16,7 @@ const check = async (c, opts = { task: c.given.task, pieces: c.given.pieces }) =
 };
 
 test("every review-5x3 vector gives the expected result", async () => {
-  assert.equal(vx.cases.length, 12);
+  assert.equal(vx.cases.length, 17);
   for (const c of vx.cases) {
     const r = await check(c);
     assert.equal(r.ok, c.expect.ok, `${c.id}: ${JSON.stringify(r.problems)}`);
@@ -36,7 +38,14 @@ test("each failing review-5x3 vector fails for its own reason", async () => {
     "max-effort-bad-level": /effort recorded for .* is missing or malformed/,
     "wrong-verdict": /the verdict should be/,
     "two-pieces": /lists 3 pieces; this one lists 2/,
+    "not-majority": /decided by majority; this receipt names another rule/,
+    "wrong-tally": /The vote tally doesn't match the votes/,
+    "wrong-unanimous": /unanimous flag doesn't match the votes/,
+    "max-effort-bad-max-tokens": /effort recorded for .* is missing or malformed/,
+    "max-effort-off-panel": /reviewers\.efforts names a model that isn't on the panel/,
   };
+  // Every failing vector has its reason here, so a new one can't be added without one.
+  assert.deepEqual(vx.cases.filter((c) => !c.expect.ok).map((c) => c.id).sort(), Object.keys(want).sort());
   for (const [id, re] of Object.entries(want)) {
     const c = vx.cases.find((x) => x.id === id);
     const r = await check(c);
@@ -62,7 +71,7 @@ test("review() takes the new tiers with exactly 3 pieces and refuses output, bef
   assert.equal(sent, 0);
 });
 
-test("review-5x3-max: a bad answer room or an effort for a model off the panel is named (payload checked offline)", async () => {
+test("review-5x3-max: more bad answer rooms and an effort off the panel, each named (payloads edited offline, beside the signed vectors)", async () => {
   const c = vx.cases.find((x) => x.id === "valid-5x3-max");
   const opts = { task: c.given.task, pieces: c.given.pieces };
   const m0 = c.receipt.payload.reviewers.models[0];
