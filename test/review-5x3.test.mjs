@@ -72,6 +72,8 @@ test("review() takes the new tiers with exactly 3 pieces and refuses output, bef
 });
 
 test("review-5x3-max: more bad answer rooms and an effort off the panel, each named (payloads edited offline, beside the signed vectors)", async () => {
+  // verifyReviewOutcome takes a receipt or its bare payload (src/index.mjs: `receipt?.payload ?? receipt`); signatures are
+  // verifySignature's, checked on the signed vectors above.
   const c = vx.cases.find((x) => x.id === "valid-5x3-max");
   const opts = { task: c.given.task, pieces: c.given.pieces };
   const m0 = c.receipt.payload.reviewers.models[0];
