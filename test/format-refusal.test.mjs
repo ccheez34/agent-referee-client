@@ -62,7 +62,7 @@ test("review-multi-v1 is checked, never passed on a shortcut: an incomplete or m
   assert.equal(m.ok, false);
   assert.ok(m.problems.some((x) => /issues_dropped/.test(x)), JSON.stringify(m.problems));
   const old = await verifyReviewOutcome({ ...review, receipt_format: "review-multi-v1" }, { task, output });
-  assert.deepEqual(old.problems, ["A review-multi-v1 receipt must be for a multi-part tier (review-3x2 or review-3x3), not review-3."]);
+  assert.deepEqual(old.problems, ["A review-multi-v1 receipt must be for a multi-part tier (review-3x2, review-3x3, review-5x3 or review-5x3-max), not review-3."]);
   const j = await verifyOutcome({ ...judge, receipt_format: "review-multi-v1" }); // a review format on a match receipt
   assert.deepEqual(j.problems, [formatMsg("review-multi-v1")]);
 });

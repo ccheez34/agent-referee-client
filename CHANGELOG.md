@@ -1,6 +1,19 @@
 # Changelog
 
-## 0.12.0 (unreleased)
+## 0.13.0 (unreleased)
+
+- **`review-5x3` and `review-5x3-max`:** `ref.review({ tier: "review-5x3", task, pieces })` with exactly 3 pieces;
+  review-5's five reviewers each read every piece, majority of five, else `split`. `review-5x3-max` runs each reviewer
+  at the highest effort the service offers it. $2.50 and $5.00 on Dec 4; the service tests them with its own team
+  first, and until they open, a request answers that they aren't open yet, before anything is charged.
+- **Their receipts are checked** (`review-multi-v1`): 3 pieces, five votes from five different companies, the majority
+  rule; on `review-5x3-max`, `reviewers.efforts` must name every reviewer with a level (low, medium or high) and a
+  positive answer room, and no model off the panel; a `review-5x3` receipt must name none. Tested against 12 signed
+  vectors made by the server's own receipt code (`test/review-5x3.test.mjs`; the generator is 3.0's
+  `scripts/gen-5x3-vectors.mjs`, run on agent-referee-server main c948972's `src/multipart.ts`).
+- **Docs:** the multi-part table has the two tiers and today's prices ($0.45 and $0.60 for review-3x2 and review-3x3).
+
+## 0.12.0 (2026-12-01)
 
 - **`review-3-pro`:** `ref.review({ tier: "review-3-pro", task, output })` asks for the top models from three AI
   companies (by default Claude Fable 5.2, GPT-6 Astra and Gemini 4 Carbon); 2 of 3 decide, else `split`. Paid only,

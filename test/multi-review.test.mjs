@@ -116,7 +116,7 @@ test("odd receipts are refused without throwing: a null piece record, a built-in
   assert.ok(nullRec.problems.includes("Piece 2's record in the receipt is malformed."), JSON.stringify(nullRec.problems));
   for (const tier of ["constructor", "toString", "__proto__"]) {
     const r = await verifyReviewOutcome({ ...p, tier });
-    assert.deepEqual(r.problems, [`A review-multi-v1 receipt must be for a multi-part tier (review-3x2 or review-3x3), not ${tier}.`]);
+    assert.deepEqual(r.problems, [`A review-multi-v1 receipt must be for a multi-part tier (review-3x2, review-3x3, review-5x3 or review-5x3-max), not ${tier}.`]);
   }
   const free = await verifyReviewOutcome({ ...p, funding: "free" }, { task: c.given.task, pieces: c.given.pieces });
   assert.ok(free.problems.includes("Multi-part reviews are paid only, but this receipt says it was free."));

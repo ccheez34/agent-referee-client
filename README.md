@@ -114,14 +114,18 @@ r.check.ok;         // true: signed by the service, about exactly this task and 
 
 A complete script is in [`examples/review.mjs`](examples/review.mjs).
 
-### Multi-part review (`review-3x2`, `review-3x3`)
+### Multi-part review (`review-3x2`, `review-3x3`, `review-5x3`, `review-5x3-max`)
 
 For work that's too long for one review, or whose parts have to fit together (code and its tests, a spec and its implementation), send it as 2 or 3 pieces. Three reviewers from three companies each read **every** piece in one call, so they can see problems that span pieces.
 
 | Tier | Pieces | Cost |
 |---|---|---|
-| `review-3x2` | 2, up to 12,000 characters each | $0.60 per review |
-| `review-3x3` | 3, up to 12,000 characters each (36,000 in all) | $0.70 per review |
+| `review-3x2` | 2, up to 12,000 characters each | $0.45 per review (Dec 4) |
+| `review-3x3` | 3, up to 12,000 characters each (36,000 in all) | $0.60 per review (Dec 4) |
+| `review-5x3` | 3, up to 12,000 characters each; review-5's five reviewers each read every piece | $2.50, not open yet |
+| `review-5x3-max` | 3, as `review-5x3`, each reviewer at the highest effort the service offers it | $5.00, not open yet |
+
+Prices change: `GET /reviewers` lists the current ones (the 3-reviewer multi-part tiers also have a higher band when a premium model sits on the panel). `review-5x3` and `review-5x3-max` are being tested by the service's own team first: until they open, a request answers that they aren't open yet, before anything is charged. Their receipts are checked like the others, with five reviewers from five companies and a majority of five; a `review-5x3-max` receipt also records each reviewer's effort level and answer room (`reviewers.efforts`), and the check confirms it covers every reviewer.
 
 ```js
 const pieces = [

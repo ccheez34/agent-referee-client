@@ -22,9 +22,13 @@ const JUDGE_MULTI_PIECES = { "judge-3x2": 2, "judge-3x3": 3 };
 const JUDGE_FORMAT = "judge-multi-v1";
 const JUDGE_MULTI_FORMAT_VERSION = "agent-referee-judge-v5-multi";
 const isMultiJudgeTier = (t) => typeof t === "string" && Object.hasOwn(JUDGE_MULTI_PIECES, t);
-const REVIEW_TIERS = ["review", "review-3", "review-3-pro", "review-5", "review-3x2", "review-3x3"];
+const REVIEW_TIERS = ["review", "review-3", "review-3-pro", "review-5", "review-3x2", "review-3x3", "review-5x3", "review-5x3-max"];
 /** Multi-part review tiers: how many pieces each takes. Three reviewers from three companies each read every piece. */
-const MULTI_PIECES = { "review-3x2": 2, "review-3x3": 3 };
+const MULTI_PIECES = { "review-3x2": 2, "review-3x3": 3, "review-5x3": 3, "review-5x3-max": 3 };
+/** review-5x3 and review-5x3-max: review-5's five reviewers each read all three pieces; max runs each at its highest
+ * offered effort and records it in reviewers.efforts (0.13.0). */
+const MULTI5 = new Set(["review-5x3", "review-5x3-max"]);
+const EFFORT_LEVELS = ["low", "medium", "high"];
 const MULTI_FORMAT = "review-multi-v1";
 const isMultiTier = (t) => typeof t === "string" && Object.hasOwn(MULTI_PIECES, t);
 const REVIEW_VERDICTS = ["pass", "needs_changes", "fail", "cannot_assess"];
@@ -397,7 +401,9 @@ export class AgentReferee {
    * companies, majority verdict; one model priced above Opus may be named, at review-3's plus price), "review-3-pro"
    * (the top models from three AI companies, by default Claude Fable 5.2, GPT-6 Astra and Gemini 4 Carbon; 2 of 3 decide,
    * else "split") or "review-5" (five reviewers from five AI companies, 3 of 5 decide, else "split"). review-3-pro and
-   * review-5 are team-only until the service opens them; GET /reviewers lists each tier's current price. Paid per review over x402 through the fetch you gave the client; if a
+   * review-5 are team-only until the service opens them; GET /reviewers lists each tier's current price. The multi-part
+   * tiers take `pieces` instead of `output`: review-3x2 (2) and review-3x3 (3) for three reviewers, review-5x3 and
+   * review-5x3-max (3) for review-5's five (not open yet: the service answers so before anything is charged). Paid per review over x402 through the fetch you gave the client; if a
    * reviewer fails, the request fails and nothing is charged.
    *
    * Returns { review_id, tier, result: { verdict, tally, unanimous }, votes, receipt, check }. `check` is
@@ -416,7 +422,7 @@ export class AgentReferee {
       const check = await this.verifyReview(r.receipt, { task, pieces, tier, panel });
       return { ...r, check };
     }
-    if (pieces !== undefined) throw new RefereeError(`pieces are for the multi-part tiers (review-3x2, review-3x3); ${tier} takes one output. Nothing was sent.`, 400, {});
+    if (pieces !== undefined) throw new RefereeError(`pieces are for the multi-part tiers (review-3x2, review-3x3, review-5x3, review-5x3-max); ${tier} takes one output. Nothing was sent.`, 400, {});
     const r = await this._call("POST", `/${tier}`, { task, output, title, criteria, panel });
     const check = await this.verifyReview(r.receipt, { task, output, tier, panel });
     return { ...r, check };
@@ -912,7 +918,7 @@ export async function verifyReviewOutcome(receipt, opts = {}) {
   if (fp) return { ok: false, problems: [fp], trusts };
   const multi = p.receipt_format === MULTI_FORMAT;
   if (multi ? !isMultiTier(p.tier) : !["review", "review-3", "review-3-pro", "review-5"].includes(p.tier)) {
-    if (multi) return { ok: false, problems: [`A ${MULTI_FORMAT} receipt must be for a multi-part tier (review-3x2 or review-3x3), not ${String(p.tier).slice(0, 40)}.`], trusts };
+    if (multi) return { ok: false, problems: [`A ${MULTI_FORMAT} receipt must be for a multi-part tier (review-3x2, review-3x3, review-5x3 or review-5x3-max), not ${String(p.tier).slice(0, 40)}.`], trusts };
     if (isMultiTier(p.tier)) return { ok: false, problems: [`A ${p.tier} receipt must say receipt_format ${MULTI_FORMAT}; this one doesn't, so it can't be checked.`], trusts };
     return { ok: false, problems: [`This client doesn't know the ${String(p.tier).slice(0, 40)} review tier, so nothing was confirmed. Update the client (npm install agent-referee-client@latest).`], trusts };
   }
@@ -925,7 +931,7 @@ export async function verifyReviewOutcome(receipt, opts = {}) {
   const pp = panelProblem(opts.panel, models, p.reviewers?.panel_selection);
   if (pp) problems.push(`The reviewers differ from what you asked for: ${pp}.`);
   const votes = p.votes ?? [];
-  const size = { review: 1, "review-3": 3, "review-3-pro": 3, "review-5": 5, "review-3x2": 3, "review-3x3": 3 }[p.tier];
+  const size = { review: 1, "review-3": 3, "review-3-pro": 3, "review-5": 5, "review-3x2": 3, "review-3x3": 3, "review-5x3": 5, "review-5x3-max": 5 }[p.tier];
   if (!size || models.length !== size || votes.length !== size) problems.push(`Expected ${size ?? "?"} reviewer votes, the receipt has ${votes.length}.`);
   votes.forEach((v, i) => {
     if (v.model !== models[i]) problems.push(`Vote ${i + 1} doesn't come from the committed reviewer (${models[i]}).`);
@@ -946,7 +952,19 @@ export async function verifyReviewOutcome(receipt, opts = {}) {
   }
   if (multi) {
     if (p.reviewers?.decision_rule !== "majority") problems.push("A multi-part review is decided by majority; this receipt names another rule.");
-    if (new Set(models.map((m) => companyOfModel(String(m)))).size !== models.length) problems.push("The reviewers aren't from three different AI companies.");
+    if (new Set(models.map((m) => companyOfModel(String(m)))).size !== models.length) problems.push(`The reviewers aren't from ${MULTI5.has(p.tier) ? "five" : "three"} different AI companies.`);
+    // review-5x3-max records each reviewer's effort level and answer room; review-5x3 and the 3-reviewer tiers record none.
+    const efforts = p.reviewers?.efforts;
+    if (p.tier === "review-5x3-max") {
+      if (!efforts || typeof efforts !== "object" || Array.isArray(efforts)) problems.push("A review-5x3-max receipt records each reviewer's effort (reviewers.efforts); this one doesn't.");
+      else {
+        models.forEach((m) => {
+          const e = efforts[m];
+          if (!e || !EFFORT_LEVELS.includes(e.level) || !Number.isInteger(e.max_tokens) || e.max_tokens <= 0) problems.push(`The effort recorded for ${String(m).slice(0, 60)} is missing or malformed.`);
+        });
+        if (Object.keys(efforts).some((k) => !models.includes(k))) problems.push("reviewers.efforts names a model that isn't on the panel.");
+      }
+    } else if (p.tier === "review-5x3" && efforts !== undefined) problems.push("A review-5x3 receipt records no reviewer efforts (only review-5x3-max does); this one does.");
     votes.forEach((v, i) => {
       if (!Number.isInteger(v?.issues_dropped) || v.issues_dropped < 0) problems.push(`Vote ${i + 1} is missing issues_dropped (always present in a multi-part receipt).`);
     });
