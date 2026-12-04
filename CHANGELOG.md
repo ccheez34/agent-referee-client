@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.13.0 (unreleased)
+## 0.13.0 (2026-12-04)
 
 - **`review-5x3` and `review-5x3-max`:** `ref.review({ tier: "review-5x3", task, pieces })` with exactly 3 pieces;
   review-5's five reviewers each read every piece, majority of five, else `split`. `review-5x3-max` runs each reviewer
