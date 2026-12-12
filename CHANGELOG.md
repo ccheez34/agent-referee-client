@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.1 (not yet released)
+
+- **Weak keys never trusted.** `verifySignature` now skips any public key that is one of Ed25519's eight small-order
+  points, a non-canonical encoding or not on the curve. With such a key among the trusted ones, anyone could make a
+  signature the platform's own Ed25519 check accepts (R the identity point, S zero), and nobody holds its private key.
+  `weakKeyReason(publicKey)` is exported, so a caller can check a key before pinning it. Plain BigInt arithmetic, no
+  platform APIs.
+
 ## 0.13.0 (2026-12-04)
 
 - **`review-5x3` and `review-5x3-max`:** `ref.review({ tier: "review-5x3", task, pieces })` with exactly 3 pieces;

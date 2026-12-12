@@ -464,13 +464,61 @@ export class AgentReferee {
   }
 }
 
+// Weak keys (0.13.1): a small-order Ed25519 point lets anyone make a signature that verifies (R the identity, S zero),
+// and nobody holds its private key; a non-canonical or off-curve encoding is refused too. Plain BigInt curve25519
+// arithmetic (a = -1), no platform APIs, so it runs wherever the client does.
+const ED_P = 2n ** 255n - 19n;
+const edMod = (a) => ((a % ED_P) + ED_P) % ED_P;
+const edPow = (b, e) => {
+  let r = 1n;
+  b = edMod(b);
+  for (; e > 0n; e >>= 1n, b = (b * b) % ED_P) if (e & 1n) r = (r * b) % ED_P;
+  return r;
+};
+const edInv = (a) => edPow(a, ED_P - 2n);
+const ED_D = edMod(-121665n * edInv(121666n));
+const ED_SQRT_M1 = edPow(2n, (ED_P - 1n) / 4n);
+const edAdd = ([x1, y1], [x2, y2]) => {
+  const t = (((ED_D * x1 * x2) % ED_P) * y1 * y2) % ED_P;
+  return [edMod((x1 * y2 + y1 * x2) * edInv(1n + t)), edMod((y1 * y2 + x1 * x2) * edInv(1n - t))];
+};
+
+/**
+ * Why a base64 Ed25519 public key can't be trusted ("not 32 bytes", "a non-canonical encoding", "not a point on the
+ * curve" or "a small-order point"), or null for a usable key. verifySignature never trusts a key this names.
+ */
+export function weakKeyReason(publicKey) {
+  let bytes;
+  try {
+    bytes = Uint8Array.from(atob(String(publicKey)), (c) => c.charCodeAt(0));
+  } catch {
+    return "not 32 bytes";
+  }
+  if (bytes.length !== 32) return "not 32 bytes";
+  const sign = bytes[31] >> 7;
+  let y = 0n;
+  for (let i = 31; i >= 0; i--) y = (y << 8n) | BigInt(i === 31 ? bytes[i] & 0x7f : bytes[i]);
+  if (y >= ED_P) return "a non-canonical encoding";
+  const y2 = (y * y) % ED_P;
+  const x2 = edMod((y2 - 1n) * edInv(ED_D * y2 + 1n));
+  let x = edPow(x2, (ED_P + 3n) / 8n);
+  if (edMod(x * x - x2) !== 0n) x = (x * ED_SQRT_M1) % ED_P;
+  if (edMod(x * x - x2) !== 0n) return "not a point on the curve";
+  if (x === 0n && sign === 1) return "a non-canonical encoding";
+  if (Number(x & 1n) !== sign) x = ED_P - x;
+  let q = [x, y];
+  for (let i = 0; i < 3; i++) q = edAdd(q, q);
+  return q[0] === 0n && q[1] === 1n ? "a small-order point" : null;
+}
+
 /**
  * Check that a receipt or step acknowledgment was signed by one of `publicKeys` (base64 Ed25519).
  * Standalone and offline: no client, no network. This is what a third party uses to check evidence.
+ * A key weakKeyReason names is never trusted (0.13.1).
  */
 export async function verifySignature(doc, publicKeys = []) {
   if (!doc?.signature || !doc?.payload) return false;
-  const trusted = publicKeys.filter(Boolean);
+  const trusted = publicKeys.filter((k) => k && !weakKeyReason(k));
   const candidates = doc.public_key ? trusted.filter((k) => k === doc.public_key) : trusted;
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const data = new TextEncoder().encode(canonicalJson(doc.payload));
