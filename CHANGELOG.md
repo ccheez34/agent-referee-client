@@ -7,6 +7,10 @@
   signature the platform's own Ed25519 check accepts (R the identity point, S zero), and nobody holds its private key.
   `weakKeyReason(publicKey)` is exported, so a caller can check a key before pinning it. Plain BigInt arithmetic, no
   platform APIs.
+- **Keys outside the prime-order subgroup refused too.** A real key with a small-order point added gives outsiders
+  nothing, since only its holder can sign, but its signatures verify under some libraries' rules and not others', so
+  `verifySignature` skips it as well. Each key's answer is kept, so a pinned key is checked once. Verification itself
+  is cofactorless, as WebCrypto's is. Tested against an outside attack's key lists (`test/weak-keys-vectors.json`).
 
 ## 0.13.0 (2026-12-04)
 

@@ -367,7 +367,7 @@ export function verifySeries(receipts: (Receipt | Receipt["payload"])[]): Promis
 /** Standalone, offline signature check for a receipt or step acknowledgment. */
 export function verifyReviewOutcome(receipt: Receipt | Receipt["payload"], opts?: { task?: string; output?: string; pieces?: ReviewPiece[]; tier?: ReviewTier; panel?: PanelChoice }): Promise<ReviewCheck>;
 export function verifySignature(doc: Receipt | StepAck, publicKeys: string[]): Promise<boolean>;
-/** Why a base64 Ed25519 public key can't be trusted, or null for a usable key (0.13.1). */
+/** Why a base64 Ed25519 public key can't be trusted (small-order, non-canonical, off the curve, or outside the prime-order subgroup), or null for a usable key (0.13.1). */
 export function weakKeyReason(publicKey: string): string | null;
 /** Every acknowledgment the receipt contradicts. No secrets needed, so anyone can run it. */
 export function findContradictions(receipt: Receipt | Receipt["payload"], acks: StepAck[]): Contradiction[];
