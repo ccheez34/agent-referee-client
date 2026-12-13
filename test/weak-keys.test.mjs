@@ -68,3 +68,26 @@ test("non-canonical, off-curve and wrong-length encodings are named weak", () =>
   assert.equal(weakKeyReason(off), "not a point on the curve");
   assert.equal(weakKeyReason(Buffer.alloc(31).toString("base64")), "not 32 bytes");
 });
+
+// 0.13.1, after a second attack: a real key with a small-order part added is refused too, and an outside attack's key
+// lists (test/weak-keys-vectors.json) are each named as expected.
+test("a real key plus an order-8 point is named outside the prime-order subgroup", () => {
+  let t8 = null;
+  for (let i = 0; i < 400 && !t8; i++) { const q = dec(randomBytes(32)); if (q) { const t = mul(q, L); if (!isId(mul(t, 4n))) t8 = t; } }
+  assert.ok(t8);
+  for (let i = 0; i < 3; i++) {
+    const { pub } = realKey();
+    assert.equal(weakKeyReason(pub), null);
+    assert.equal(weakKeyReason(enc(add(dec(Buffer.from(pub, "base64")), t8))), "a point outside the prime-order subgroup");
+  }
+});
+
+test("an outside attack's key lists are each named as expected", async () => {
+  const { readFileSync } = await import("node:fs");
+  const v = JSON.parse(readFileSync(new URL("./weak-keys-vectors.json", import.meta.url), "utf8"));
+  const b = (h) => Buffer.from(h, "hex").toString("base64");
+  const expect = { canon_small: "a small-order point", small_noncanon: "a non-canonical encoding", mixed_noncanon: "a non-canonical encoding", offcurve_noncanon: "a non-canonical encoding", offcurve: "not a point on the curve", mixed: "a point outside the prime-order subgroup" };
+  for (const [g, reason] of Object.entries(expect)) for (const h of v[g]) assert.equal(weakKeyReason(b(h)), reason, g);
+  for (const h of v.honest) assert.equal(weakKeyReason(b(h)), null);
+  for (const f of v.forgeries) assert.notEqual(weakKeyReason(b(f.key)), null);
+});

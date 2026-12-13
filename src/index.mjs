@@ -465,7 +465,8 @@ export class AgentReferee {
 }
 
 // Weak keys (0.13.1): a small-order Ed25519 point lets anyone make a signature that verifies (R the identity, S zero),
-// and nobody holds its private key; a non-canonical or off-curve encoding is refused too. Plain BigInt curve25519
+// and nobody holds its private key; a non-canonical or off-curve encoding, or a point outside the prime-order subgroup,
+// is refused too. Plain BigInt curve25519
 // arithmetic (a = -1), no platform APIs, so it runs wherever the client does.
 const ED_P = 2n ** 255n - 19n;
 const edMod = (a) => ((a % ED_P) + ED_P) % ED_P;
@@ -482,12 +483,36 @@ const edAdd = ([x1, y1], [x2, y2]) => {
   const t = (((ED_D * x1 * x2) % ED_P) * y1 * y2) % ED_P;
   return [edMod((x1 * y2 + y1 * x2) * edInv(1n + t)), edMod((y1 * y2 + x1 * x2) * edInv(1n - t))];
 };
+// The subgroup check multiplies by L in extended coordinates (X, Y, Z, T), with no inversion per step.
+const ED_L = 2n ** 252n + 27742317777372353535851937790883648493n;
+const edAddX = ([x1, y1, z1, t1], [x2, y2, z2, t2]) => {
+  const a = edMod((y1 - x1) * (y2 - x2)), b = edMod((y1 + x1) * (y2 + x2));
+  const c = edMod(2n * ((t1 * t2) % ED_P) * ED_D), d = edMod(2n * z1 * z2);
+  const e = b - a, f = d - c, g = d + c, h = b + a;
+  return [edMod(e * f), edMod(g * h), edMod(f * g), edMod(e * h)];
+};
+const edMulX = (n, p) => {
+  let q = [0n, 1n, 1n, 0n];
+  for (; n > 0n; n >>= 1n, p = edAddX(p, p)) if (n & 1n) q = edAddX(q, p);
+  return q;
+};
+const weakKeyCache = new Map();
 
 /**
  * Why a base64 Ed25519 public key can't be trusted ("not 32 bytes", "a non-canonical encoding", "not a point on the
- * curve" or "a small-order point"), or null for a usable key. verifySignature never trusts a key this names.
+ * curve", "a small-order point" or "a point outside the prime-order subgroup"), or null for a usable key.
+ * verifySignature never trusts a key this names. Answers are kept per key, so a pinned key is checked once.
  */
 export function weakKeyReason(publicKey) {
+  const key = String(publicKey);
+  if (weakKeyCache.has(key)) return weakKeyCache.get(key);
+  const reason = weakKeyReasonOf(key);
+  if (weakKeyCache.size >= 256) weakKeyCache.delete(weakKeyCache.keys().next().value);
+  weakKeyCache.set(key, reason);
+  return reason;
+}
+
+function weakKeyReasonOf(publicKey) {
   let bytes;
   try {
     bytes = Uint8Array.from(atob(String(publicKey)), (c) => c.charCodeAt(0));
@@ -508,7 +533,11 @@ export function weakKeyReason(publicKey) {
   if (Number(x & 1n) !== sign) x = ED_P - x;
   let q = [x, y];
   for (let i = 0; i < 3; i++) q = edAdd(q, q);
-  return q[0] === 0n && q[1] === 1n ? "a small-order point" : null;
+  if (q[0] === 0n && q[1] === 1n) return "a small-order point";
+  // A key with a small-order part added: only its holder can sign, but its signatures verify under some rules and
+  // not others, so it isn't trusted either.
+  const r = edMulX(ED_L, [x, y, 1n, (x * y) % ED_P]);
+  return r[0] === 0n && r[1] === r[2] ? null : "a point outside the prime-order subgroup";
 }
 
 /**
