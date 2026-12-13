@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.13.1 (not yet released)
+## 0.13.1 (2026-12-13)
 
 - **Weak keys never trusted.** `verifySignature` now skips any public key that is one of Ed25519's eight small-order
   points, a non-canonical encoding or not on the curve. With such a key among the trusted ones, anyone could make a
@@ -11,6 +11,8 @@
   nothing, since only its holder can sign, but its signatures verify under some libraries' rules and not others', so
   `verifySignature` skips it as well. Each key's answer is kept, so a pinned key is checked once. Verification itself
   is cofactorless, as WebCrypto's is. Tested against an outside attack's key lists (`test/weak-keys-vectors.json`).
+- **The README says which other libraries agree** with these checks (WebCrypto, OpenSSL, libsodium; not noble-ed25519,
+  which is cofactored).
 
 ## 0.13.0 (2026-12-04)
 
