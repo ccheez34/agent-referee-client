@@ -194,6 +194,11 @@ export interface OutcomeCheck {
   trusts: string[];
   /** Set on the check seat.play() returns: whether the receipt's signature verified. ok includes it. */
   signed?: boolean;
+  /**
+   * Why a signature couldn't be checked here, set only when nothing was found wrong (0.13.2). ok is false then, but
+   * that says nothing against the receipt: keep it, and check it where the check can run.
+   */
+  unchecked?: string;
   /** Signed acknowledgments the receipt contradicts. Each pair (ack + receipt) proves it to anyone. */
   evidence: Contradiction[];
 }
@@ -292,7 +297,13 @@ export interface ReviewVote {
   issues_dropped?: number;
 }
 export interface ReviewResult { verdict: ReviewVerdict | "split"; tally: Record<ReviewVerdict, number>; unanimous: boolean }
-export interface ReviewCheck { ok: boolean; problems: string[]; trusts: string[] }
+export interface ReviewCheck {
+  ok: boolean;
+  problems: string[];
+  trusts: string[];
+  /** Why the signature couldn't be checked here, set only when nothing was found wrong (0.13.2): see OutcomeCheck. */
+  unchecked?: string;
+}
 export interface ReviewResponse {
   review_id: string;
   tier: ReviewTier;

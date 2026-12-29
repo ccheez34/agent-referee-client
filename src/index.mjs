@@ -445,7 +445,16 @@ export class AgentReferee {
     // The answer is paid for, so it always comes back, also when it can't be checked here (0.13.2).
     const checked = async (r, held) => ({
       ...r,
-      check: await this.verifyReview(r.receipt, held).catch((e) => ({ ok: false, problems: [`This review wasn't checked: ${said(e)} Keep the receipt, and check it with verifyReview before you rely on it.`], trusts: [] })),
+      check: await this.verifyReview(r.receipt, held).catch(async (e) => {
+        // What needs no key is still checked: that the receipt is about this task and output, and the votes' count.
+        const rest = await verifyReviewOutcome(r.receipt, held).catch(() => null);
+        return {
+          ok: false,
+          problems: [`This review's signature wasn't checked: ${said(e)} Keep the receipt, and check it with verifyReview before you rely on it.`, ...(rest?.problems ?? [])],
+          trusts: rest?.trusts ?? [],
+          ...(rest && !rest.problems.length ? { unchecked: said(e) } : {}),
+        };
+      }),
     });
     if (n) {
       // Multi-part: the work goes in as `pieces`, never `output`. Checked here so a mistake costs nothing.
@@ -462,7 +471,8 @@ export class AgentReferee {
   /**
    * Check a sealed-review receipt: the service's signature (pinned keys, or GET /pubkey), plus everything
    * verifyReviewOutcome checks offline. Pass the task and output you hold so it confirms the review is about them.
-   * Returns { ok, problems, trusts }.
+   * Returns { ok, problems, trusts }, and `unchecked` (why) when nothing was found wrong but the signature couldn't be
+   * checked here (0.13.2): ok is false then, and that says nothing against the receipt.
    */
   async verifyReview(receipt, opts = {}) {
     let trusted = opts.publicKeys ?? this.publicKeys;
@@ -476,6 +486,7 @@ export class AgentReferee {
       if (!(await verifySignature(receipt, trusted))) bad = "The receipt's signature doesn't check out against the service's key.";
     } catch (e) {
       bad = `The receipt's signature wasn't checked: ${said(e)}`;
+      if (!res.problems.length) res.unchecked = said(e);
     }
     if (bad) {
       res.problems.unshift(bad);
@@ -788,6 +799,7 @@ export class Seat {
       try { return { good: await this.client.verifyReceipt(doc) }; } catch (e) { return { good: false, why: said(e) }; }
     };
     const { good: signed, why } = await signedBy(receipt);
+    const notChecked = why ? [why] : [];
     check.signed = signed;
     if (!signed) {
       check.ok = false;
@@ -799,11 +811,15 @@ export class Seat {
       const a = await signedBy(ack);
       if (!a.good) {
         check.ok = false;
+        if (a.why) notChecked.push(a.why);
         check.problems.push(a.why
           ? `The signature on the service's acknowledgment of your ${ack?.payload?.step ?? "step"} wasn't checked: ${a.why}`
           : `The service's acknowledgment of your ${ack?.payload?.step ?? "step"} isn't validly signed.`);
       }
     }
+    // Nothing was found wrong, and something couldn't be checked here: that isn't a reason to refuse the result, only to
+    // check it again elsewhere.
+    if (notChecked.length && check.problems.length === notChecked.length) check.unchecked = notChecked[0];
     return check;
   }
 

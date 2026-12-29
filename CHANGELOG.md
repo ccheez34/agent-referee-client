@@ -13,7 +13,8 @@
   has the runtime check a published signature: it's believed only once it has called that one good, and the same one on
   another message bad. If you call either function yourself, be ready to catch that error.
 - **The `check` on a review or a finished match says so too:** the signature wasn't checked, and why. A match used to
-  report a signature that "doesn't match the service's key" also when that key just couldn't be fetched.
+  report a signature that "doesn't match the service's key" also when that key just couldn't be fetched. When nothing
+  was found wrong and the check just couldn't be made, `check.unchecked` holds the reason (`check.ok` is false then).
 - **A paid answer always comes back.** `review()` returns the review with `check.ok` false and the reason, whatever goes
   wrong while checking it. On a runtime with no Web Crypto at all, `review()` and `join()` refuse before anything is
   paid (`code: "no_web_crypto"`).

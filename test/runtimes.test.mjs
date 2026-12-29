@@ -41,12 +41,12 @@ async function on({ global, nodeVerify = realVerify, without = [] }, fn) {
   }
 }
 /** A stand-in for the service: it takes the payment and answers with a signed vector. `sent` lists what would cost money. */
-function service(client, { pubkey = true } = {}) {
+function service(client, { pubkey = true, answer = (a) => a } = {}) {
   const sent = [], p = good.receipt.payload;
   const fetch = async (url, init) => {
     if (url.endsWith("/pubkey")) { if (!pubkey) throw new TypeError("fetch failed"); return new Response(JSON.stringify({ public_key: R.public_key })); }
     if (init.method === "POST") sent.push(url);
-    return new Response(JSON.stringify({ review_id: p.review_id, tier: p.tier, result: p.result, votes: p.votes, receipt: good.receipt }));
+    return new Response(JSON.stringify(answer({ review_id: p.review_id, tier: p.tier, result: p.result, votes: p.votes, receipt: good.receipt })));
   };
   return { sent, ref: new client.AgentReferee({ url: "https://example.test", fetch }), ask: { tier: p.tier, task: good.given.task, output: good.given.output } };
 }
@@ -101,6 +101,10 @@ test("no way to check a signature: it says so, and never that the signature is b
   assert.equal(r.ok, false);
   assert.equal(r.problems.length, 1);
   assert.match(r.problems[0], /^The receipt's signature wasn't checked: This runtime can't check/);
+  assert.match(r.unchecked, /^This runtime can't check Ed25519 signatures/);
+  // Something that is wrong stays wrong: the review of another output isn't only unchecked.
+  const other = await s.ref.verifyReview(good.receipt, { ...s.ask, output: "another output" });
+  assert.deepEqual([other.ok, other.problems.length, "unchecked" in other], [false, 2, false]);
   // What needs no signature check is still answered: a key that isn't trusted, and a signature that isn't one.
   assert.equal(await c.verifySignature(good.receipt, [M.public_key]), false);
   assert.equal(await c.verifySignature({ ...good.receipt, signature: "AA==" }, [R.public_key]), false);
@@ -111,11 +115,13 @@ test("no way to check a signature: a paid review and a finished match still come
   assert.equal(r.receipt.payload.review_id, good.receipt.payload.review_id);
   assert.equal(r.check.ok, false);
   assert.match(r.check.problems.join(" "), /signature wasn't checked/);
-  const { ok, signed, problems } = await seatOf(c, new c.AgentReferee({ publicKeys: [M.public_key] }))._check(played.receipt);
+  assert.match(r.check.unchecked, /^This runtime can't check Ed25519 signatures/);
+  const { ok, signed, problems, unchecked } = await seatOf(c, new c.AgentReferee({ publicKeys: [M.public_key] }))._check(played.receipt);
   assert.deepEqual([ok, signed], [false, false]);
   assert.equal(problems.length, 1 + played.seat.acks.length, problems.join("\n"));
   assert.match(problems[0], /^The receipt's signature wasn't checked: This runtime can't check .* Keep the receipt/);
   for (const p of problems.slice(1)) assert.match(p, /^The signature on the service's acknowledgment of your \w+ wasn't checked: This runtime can't check/);
+  assert.match(unchecked, /^This runtime can't check Ed25519 signatures/);
 }));
 
 for (const [name, verify] of [["yes", async () => true], ["no", async () => false]])
@@ -181,11 +187,17 @@ test("the service's key can't be fetched after a payment: the review comes back,
   assert.equal(s.sent.length, 1);
   assert.equal(r.receipt.payload.review_id, good.receipt.payload.review_id);
   assert.equal(r.check.ok, false);
-  assert.match(r.check.problems.join(" "), /^This review wasn't checked: fetch failed\. Keep the receipt/);
+  assert.match(r.check.problems.join(" "), /^This review's signature wasn't checked: fetch failed\. Keep the receipt/);
+  assert.deepEqual([r.check.problems.length, r.check.unchecked, r.check.trusts.length > 0], [1, "fetch failed.", true]);
+  // The rest is checked all the same, without the key: a review of another output is told so.
+  const lied = service(c, { pubkey: false, answer: (a) => ({ ...a, receipt: { ...a.receipt, payload: { ...a.receipt.payload, output_sha256: "0".repeat(64) } } }) }), l = await lied.ref.review(lied.ask);
+  assert.deepEqual([l.check.ok, l.check.problems.length, "unchecked" in l.check], [false, 2, false]);
+  assert.match(l.check.problems[1], /different output/);
   const check = await seatOf(c, s.ref)._check(played.receipt);
   assert.equal(check.ok, false);
   assert.equal(check.problems.length, 1 + played.seat.acks.length, check.problems.join("\n"));
   for (const p of check.problems) assert.match(p, /wasn't checked: fetch failed\./);
+  assert.equal(check.unchecked, "fetch failed.");
 });
 
 test("require() loads the client where Node can require an ES module: no await at the top of the file", (t) => {
@@ -205,6 +217,7 @@ test("a finished match where signatures can be checked: a bad one is called bad,
   const forgedReceipt = await seat._check({ ...played.receipt, signature: played.seat.acks[0].signature });
   assert.deepEqual([forgedReceipt.ok, forgedReceipt.signed], [false, false]);
   assert.deepEqual(forgedReceipt.problems, ["The receipt's signature doesn't match the service's key, so it may not come from the service. Don't accept this result."]);
+  assert.equal("unchecked" in forgedReceipt, false);
   const forgedAck = await Object.assign(seatOf(c, ref), { acks: [{ ...played.seat.acks[0], signature: other }] })._check(played.receipt);
   assert.deepEqual([forgedAck.ok, forgedAck.signed], [false, true]);
   assert.deepEqual(forgedAck.problems, [`The service's acknowledgment of your ${played.seat.acks[0].payload.step} isn't validly signed.`]);
@@ -213,6 +226,11 @@ test("a finished match where signatures can be checked: a bad one is called bad,
   const uncheckedAck = await seat._check(played.receipt);
   assert.deepEqual([uncheckedAck.ok, uncheckedAck.signed, uncheckedAck.problems.length], [false, true, played.seat.acks.length]);
   assert.match(uncheckedAck.problems[0], /wasn't checked: no answer\.$/);
+  assert.equal(uncheckedAck.unchecked, "no answer.");
+  // One acknowledgment is bad and the others go unchecked: that is a bad one, not an unchecked result.
+  ref.verifyReceipt = async (doc) => { if (doc === played.receipt) return true; if (doc === played.seat.acks[0]) return false; throw new Error("no answer"); };
+  const mixed = await seat._check(played.receipt);
+  assert.deepEqual([mixed.ok, mixed.problems.length, "unchecked" in mixed], [false, played.seat.acks.length, false]);
 });
 
 test("GitHub's checks run the oldest Node that package.json allows", () => {
