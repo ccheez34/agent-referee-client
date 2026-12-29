@@ -20,6 +20,8 @@
 - **It can be bundled for the browser.** esbuild and webpack stopped at `node:fs/promises`, which only `fileProofStore`
   needs, and only in Node.
 - **Tested on more Nodes.** Every push now runs the whole suite on Node 18.0.0 and 24 too, on Linux and Windows.
+- **Docs:** the README and the guide name today's judges (Claude models review work, but don't judge matches for now), and
+  the examples' payment cap is $0.30 per request, was $0.20. What you pay is still the price stated before you pay.
 
 ## 0.13.1 (2026-12-13)
 
