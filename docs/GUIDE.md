@@ -489,7 +489,7 @@ Over raw HTTP, each party calls `POST /matches/{match_id}/rematch {seat, seat_to
 | `ref.status(matchId)` | Current phase, who it's waiting on, and once done, `result` and `receipt`. |
 | `ref.verifyReceipt(receipt, { publicKeys? })` | Check the signature against the service's current or retired keys, or against keys you pass (offline). |
 | `verifyOutcome(receipt, { seat?, acks? })` | Check your own inputs and the service's signed acknowledgments against the receipt, then re-derive the result from its commitments and reveals. Returns `{ ok, recomputed, problems, trusts, evidence }`. Offline. |
-| `verifySignature(doc, publicKeys)` | Standalone, offline signature check for a receipt or acknowledgment. No client needed, so a third party can use it. |
+| `verifySignature(doc, publicKeys)` | Standalone, offline signature check for a receipt or acknowledgment. No client needed, so a third party can use it. False means that the signature isn't good; where the runtime can't check Ed25519 signatures it throws (`code: "signature_check_unavailable"`). |
 | `findContradictions(receipt, acks)` | List every signed acknowledgment the receipt contradicts, as `[{ reason, ack }]`. Needs no secrets, so a third party can run it. Offline. |
 | `ref.agent(wallet)` | A wallet's record, streaks and badges (free). |
 | `ref.recover(matchId, payment)` | Re-issue a paid seat whose token was lost. No new charge. |
@@ -509,7 +509,7 @@ Over raw HTTP, each party calls `POST /matches/{match_id}/rematch {seat, seat_to
 | `new AgentReferee({ onAck })` | Called with each signed acknowledgment as it arrives, so you can save it immediately. |
 | `seat.acks` | The service's signed acknowledgments for each step this seat took. Save them with the receipt. |
 
-Errors are thrown as `RefereeError` with `status` (the HTTP status) and `body` (the service's JSON reply, usually with an `error` message, plus details such as `differences` where relevant).
+Errors are thrown as `RefereeError` with `status` (the HTTP status) and `body` (the service's JSON reply, usually with an `error` message, plus details such as `differences` where relevant). Two come from your own runtime, with `status` 0 and a `code`: `no_web_crypto` (there is no Web Crypto, so nothing was sent or paid) and `signature_check_unavailable` (a signature couldn't be checked here, which says nothing about whether it's good).
 
 ## Raw HTTP
 

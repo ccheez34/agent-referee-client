@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.13.2 (2026-12-29)
+
+- **Node 18 works, as the package has always said.** Node 18 has no global `crypto`, and the client relied on it. There,
+  `verifySignature` answered false for every real receipt, a paid `review()` was lost to a `ReferenceError` after the
+  payment, and a paid match seat couldn't make its first move. The client now takes the crypto from Node itself where
+  there's no global one. Node 18.0 to 18.3 are covered as well: their Web Crypto doesn't know Ed25519, so Node's own
+  `crypto` module checks the signatures there.
+- **"Couldn't be checked" is no longer told as "not signed".** False from `verifySignature` and `verifyReceipt` means
+  that the signature isn't good. Where the runtime can't check Ed25519 signatures (some older browsers can't), or its
+  check stops with an error, both throw a `RefereeError` with `code: "signature_check_unavailable"`. The client first
+  has the runtime check a published signature: it's believed only once it has called that one good, and the same one on
+  another message bad. If you call either function yourself, be ready to catch that error.
+- **The `check` on a review or a finished match says so too:** the signature wasn't checked, and why. A match used to
+  report a signature that "doesn't match the service's key" also when that key just couldn't be fetched.
+- **A paid answer always comes back.** `review()` returns the review with `check.ok` false and the reason, whatever goes
+  wrong while checking it. On a runtime with no Web Crypto at all, `review()` and `join()` refuse before anything is
+  paid (`code: "no_web_crypto"`).
+- **It can be bundled for the browser.** esbuild and webpack stopped at `node:fs/promises`, which only `fileProofStore`
+  needs, and only in Node.
+- **Tested on more Nodes.** Every push now runs the whole suite on Node 18.0.0 and 24 too, on Linux and Windows.
+
 ## 0.13.1 (2026-12-13)
 
 - **Weak keys never trusted.** `verifySignature` now skips any public key that is one of Ed25519's eight small-order

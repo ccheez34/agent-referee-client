@@ -5,6 +5,10 @@ export const DEFAULT_URL = "https://agent-referee.fairplayclub.workers.dev";
 /** Every address the official service answers on. An invite from any of them works with any of them. */
 export const OFFICIAL_URLS = [DEFAULT_URL, "https://agentreferee.ai"];
 
+// Node's own modules, loaded only where something needs one. The name is put together here so that a bundler for the
+// browser, where nothing needs them, doesn't stop because it can't find them (0.13.2).
+const fromNode = (name) => import(/* webpackIgnore: true */ /* @vite-ignore */ `node:${name}`);
+
 const JOIN_PATH = {
   rps: "/join/rps",
   "rps-bo3": "/join/rps-bo3",
@@ -88,7 +92,7 @@ export function captureFetch(baseFetch = globalThis.fetch.bind(globalThis), opts
  */
 export function fileProofStore(dir = ".agent-referee-proofs") {
   const fileFor = async (key) => `${dir}/${(await sha256Hex(key)).slice(0, 32)}.json`;
-  const fs = () => import("node:fs/promises");
+  const fs = () => fromNode("fs/promises");
   return {
     async save(key, proof, info = {}) {
       const f = await fs();
@@ -139,16 +143,39 @@ export function localStorageProofStore(prefix = "agent-referee-proof:") {
   };
 }
 
+// Where the platform's crypto comes from (0.13.2). Node 18 has Web Crypto but no global `crypto`, so there it's loaded
+// from Node itself, inside the functions that need it: an await at the top of this file would stop require() from
+// loading it on newer Nodes.
+let nodeCrypto = null;
+const loadNodeCrypto = async () => (nodeCrypto ??= await fromNode("crypto"));
+if (!globalThis.crypto) loadNodeCrypto().catch(() => {}); // for randomHex, which can't wait for it
+
+/** An error that says this runtime can't do something, never that a receipt is bad. `code` tells them apart. */
+const cantHere = (code, message) => Object.assign(new RefereeError(message, 0, {}), { code });
+/** What an error says, as a sentence of its own. */
+const said = (e) => String(e?.message || e).replace(/([^.!?])$/, "$1.");
+const noWebCrypto = () => cantHere("no_web_crypto", "This runtime has no Web Crypto, so hashes and signatures can't be made or checked here. It needs Node 18 or newer, or a web page served over https.");
+
+/** This runtime's Web Crypto. Throws a RefereeError with code "no_web_crypto" where there is none. */
+async function webCrypto() {
+  if (globalThis.crypto?.subtle) return globalThis.crypto;
+  const c = (await loadNodeCrypto().catch(() => null))?.webcrypto;
+  if (!c?.subtle) throw noWebCrypto();
+  return c;
+}
+
 /** sha256 hex of a string, using Web Crypto. */
 export async function sha256Hex(text) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  const buf = await (await webCrypto()).subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Cryptographically random hex string (default 32 hex chars). */
 export function randomHex(bytes = 16) {
+  const c = globalThis.crypto ?? nodeCrypto?.webcrypto;
+  if (!c?.getRandomValues) throw noWebCrypto();
   const b = new Uint8Array(bytes);
-  crypto.getRandomValues(b);
+  c.getRandomValues(b);
   return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
@@ -274,6 +301,7 @@ export class AgentReferee {
    * @returns {Promise<Seat>}
    */
   async join(matchId, seat, opts = {}) {
+    await webCrypto(); // every move needs it: a runtime without it says so before a seat is paid for
     const st = await this.status(matchId);
     const host = st.host_pays !== undefined && st.host_pays === seat;
     if (st.host_pays !== undefined && !host)
@@ -414,18 +442,21 @@ export class AgentReferee {
     if (this.demo) throw new RefereeError("Sealed review has no demo mode: every review is a real AI call.", 400, {});
     if (!REVIEW_TIERS.includes(tier)) throw new RefereeError(`tier must be one of: ${REVIEW_TIERS.join(", ")}`, 400, {});
     const n = MULTI_PIECES[tier];
+    // The answer is paid for, so it always comes back, also when it can't be checked here (0.13.2).
+    const checked = async (r, held) => ({
+      ...r,
+      check: await this.verifyReview(r.receipt, held).catch((e) => ({ ok: false, problems: [`This review wasn't checked: ${said(e)} Keep the receipt, and check it with verifyReview before you rely on it.`], trusts: [] })),
+    });
     if (n) {
       // Multi-part: the work goes in as `pieces`, never `output`. Checked here so a mistake costs nothing.
       if (output !== undefined) throw new RefereeError(`${tier} takes the work as pieces: [{ name?, text }], not output. Nothing was sent.`, 400, {});
       if (!Array.isArray(pieces) || pieces.length !== n) throw new RefereeError(`${tier} takes exactly ${n} pieces: [{ name?, text }]. Nothing was sent.`, 400, {});
-      const r = await this._call("POST", `/${tier}`, { task, pieces, title, criteria, panel });
-      const check = await this.verifyReview(r.receipt, { task, pieces, tier, panel });
-      return { ...r, check };
+      await webCrypto(); // a runtime that can't check the answer says so before anything is paid
+      return checked(await this._call("POST", `/${tier}`, { task, pieces, title, criteria, panel }), { task, pieces, tier, panel });
     }
     if (pieces !== undefined) throw new RefereeError(`pieces are for the multi-part tiers (review-3x2, review-3x3, review-5x3, review-5x3-max); ${tier} takes one output. Nothing was sent.`, 400, {});
-    const r = await this._call("POST", `/${tier}`, { task, output, title, criteria, panel });
-    const check = await this.verifyReview(r.receipt, { task, output, tier, panel });
-    return { ...r, check };
+    await webCrypto(); // as above
+    return checked(await this._call("POST", `/${tier}`, { task, output, title, criteria, panel }), { task, output, tier, panel });
   }
 
   /**
@@ -440,8 +471,14 @@ export class AgentReferee {
       trusted = [info.public_key, ...(info.history || []).map((h) => h.public_key)];
     }
     const res = await verifyReviewOutcome(receipt, opts);
-    if (!(await verifySignature(receipt, trusted))) {
-      res.problems.unshift("The receipt's signature doesn't check out against the service's key.");
+    let bad = null;
+    try {
+      if (!(await verifySignature(receipt, trusted))) bad = "The receipt's signature doesn't check out against the service's key.";
+    } catch (e) {
+      bad = `The receipt's signature wasn't checked: ${said(e)}`;
+    }
+    if (bad) {
+      res.problems.unshift(bad);
       res.ok = false;
     }
     return res;
@@ -540,23 +577,65 @@ function weakKeyReasonOf(publicKey) {
   return r[0] === 0n && r[1] === r[2] ? null : "a point outside the prime-order subgroup";
 }
 
+const b64Bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+// The ways a runtime can check an Ed25519 signature, each a function (public key, signature, data) => true or false.
+const ED25519_WAYS = [
+  // Web Crypto: every current runtime.
+  async () => {
+    const { subtle } = await webCrypto();
+    return async (key, sig, data) => subtle.verify({ name: "Ed25519" }, await subtle.importKey("raw", key, { name: "Ed25519" }, false, ["verify"]), sig, data);
+  },
+  // Node 18.0 to 18.3: Web Crypto there doesn't know Ed25519 yet, but Node's own crypto module does.
+  async () => {
+    const { createPublicKey, verify } = await loadNodeCrypto();
+    return async (key, sig, data) => verify(null, data, createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: Buffer.from(key).toString("base64url") }, format: "jwk" }), sig);
+  },
+];
+const uncheckable = (why) => cantHere("signature_check_unavailable", `${why}, so nothing was checked. That says nothing about whether the signature is good. Check it with Node 18 or newer, or in a current browser.`);
+// A published signature that is known to be good (RFC 8032, section 7.1, test 2), on the one-byte message 0x72.
+const KNOWN_KEY = "PUAXw+hDiVqStwqnTRt+vJyYLM8uxJaMwM1V8Sr0Zgw=";
+const KNOWN_SIGNATURE = "kqAJqfDUyrhyDoILX2QlQKKye1QWUD+Ps3YiI+vbadoIWsHkPhWZbkWPNhPQ8R2MOHsurrQwKu6wDSkWErsMAA==";
+let ed25519 = null;
+
+/** This runtime's Ed25519 check, once it has called the known signature good and the same one on another message bad. */
+async function ed25519Check() {
+  if (ed25519) return ed25519;
+  const key = b64Bytes(KNOWN_KEY), sig = b64Bytes(KNOWN_SIGNATURE);
+  for (const way of ED25519_WAYS) {
+    try {
+      const check = await way();
+      if ((await check(key, sig, Uint8Array.of(0x72))) === true && (await check(key, sig, Uint8Array.of(0x73))) === false) return (ed25519 = check);
+    } catch {} // this runtime doesn't have this way: try the next
+  }
+  throw uncheckable("This runtime can't check Ed25519 signatures");
+}
+
 /**
  * Check that a receipt or step acknowledgment was signed by one of `publicKeys` (base64 Ed25519).
  * Standalone and offline: no client, no network. This is what a third party uses to check evidence.
  * A key weakKeyReason names is never trusted (0.13.1).
+ * False means the signature isn't good. Where the check can't run on this runtime, or stops with an error, this throws
+ * a RefereeError with code "signature_check_unavailable" instead (0.13.2).
  */
 export async function verifySignature(doc, publicKeys = []) {
   if (!doc?.signature || !doc?.payload) return false;
   const trusted = publicKeys.filter((k) => k && !weakKeyReason(k));
   const candidates = doc.public_key ? trusted.filter((k) => k === doc.public_key) : trusted;
-  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  if (!candidates.length) return false;
+  let sig;
+  try { sig = b64Bytes(doc.signature); } catch { return false; }
+  if (sig.length !== 64) return false;
   const data = new TextEncoder().encode(canonicalJson(doc.payload));
+  const check = await ed25519Check();
+  let stopped = null;
   for (const k of candidates) {
     try {
-      const key = await crypto.subtle.importKey("raw", b64(k), { name: "Ed25519" }, false, ["verify"]);
-      if (await crypto.subtle.verify({ name: "Ed25519" }, key, b64(doc.signature), data)) return true;
-    } catch {}
+      if (await check(b64Bytes(k), sig, data)) return true;
+    } catch (e) {
+      stopped = e;
+    }
   }
+  if (stopped) throw uncheckable(`This runtime's signature check stopped with an error (${stopped?.message || stopped})`);
   return false;
 }
 
@@ -582,6 +661,7 @@ export class Seat {
    * @param {string} [value] rock|paper|scissors for rps tiers. For weighted/draw, omit it and a random seed is used.
    */
   async playRound(value) {
+    await webCrypto(); // on Node 18 this is what makes randomHex ready
     const v = value ?? randomHex(16);
     const nonce = randomHex(16);
     const start = await this.client.status(this.matchId);
@@ -606,7 +686,8 @@ export class Seat {
    */
   async play(chooseMove) {
     const isRps = this.tier === "rps" || this.tier === "rps-bo3";
-    const pick = chooseMove || (() => ["rock", "paper", "scissors"][crypto.getRandomValues(new Uint8Array(1))[0] % 3]);
+    const c = await webCrypto();
+    const pick = chooseMove || (() => ["rock", "paper", "scissors"][c.getRandomValues(new Uint8Array(1))[0] % 3]);
     for (;;) {
       const st = await this.playRound(isRps ? pick() : undefined);
       if (st.phase !== "commit") {
@@ -701,19 +782,26 @@ export class Seat {
   /** Signature + outcome + own inputs + signed acknowledgments, as one check. Used by play() and submit(). */
   async _check(receipt) {
     const check = await verifyOutcome(receipt, { seat: this });
-    let signed = false;
-    try { signed = await this.client.verifyReceipt(receipt); } catch {}
+    // A check that couldn't run (no way to check signatures here, or the service's key couldn't be fetched) says that,
+    // and never that the signature is bad (0.13.2).
+    const signedBy = async (doc) => {
+      try { return { good: await this.client.verifyReceipt(doc) }; } catch (e) { return { good: false, why: said(e) }; }
+    };
+    const { good: signed, why } = await signedBy(receipt);
     check.signed = signed;
     if (!signed) {
       check.ok = false;
-      check.problems.push("The receipt's signature doesn't match the service's key, so it may not come from the service. Don't accept this result.");
+      check.problems.push(why
+        ? `The receipt's signature wasn't checked: ${why} Keep the receipt, and check it with verifyReceipt before you accept this result.`
+        : "The receipt's signature doesn't match the service's key, so it may not come from the service. Don't accept this result.");
     }
     for (const ack of this.acks) {
-      let good = false;
-      try { good = await this.client.verifyReceipt(ack); } catch {}
-      if (!good) {
+      const a = await signedBy(ack);
+      if (!a.good) {
         check.ok = false;
-        check.problems.push(`The service's acknowledgment of your ${ack?.payload?.step ?? "step"} isn't validly signed.`);
+        check.problems.push(a.why
+          ? `The signature on the service's acknowledgment of your ${ack?.payload?.step ?? "step"} wasn't checked: ${a.why}`
+          : `The service's acknowledgment of your ${ack?.payload?.step ?? "step"} isn't validly signed.`);
       }
     }
     return check;

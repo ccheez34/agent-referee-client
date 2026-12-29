@@ -41,12 +41,16 @@ test("all 8 small-order points are named weak", () => {
   for (const [k, q] of pts) { assert.ok(isId(mul(q, 8n))); assert.equal(weakKeyReason(k), "a small-order point", k); }
 });
 
-test("the forgery: R the identity and S zero passes the raw Ed25519 check, and verifySignature refuses it", async () => {
+test("the forgery: R the identity and S zero is refused by verifySignature, whatever the platform's own check says", async (t) => {
   const idKey = enc([0n, 1n]);
   const sig = Buffer.concat([Buffer.from(idKey, "base64"), Buffer.alloc(32)]);
-  const key = await webcrypto.subtle.importKey("raw", Buffer.from(idKey, "base64"), { name: "Ed25519" }, false, ["verify"]);
-  const raw = await webcrypto.subtle.verify({ name: "Ed25519" }, key, sig, new TextEncoder().encode(canonicalJson(payload)));
-  assert.equal(raw, true, "the platform's check alone accepts it");
+  // Why it matters: up to Node 22 the platform's check alone accepts this forgery. Node 24's refuses it; Node 18.0 to
+  // 18.3 can't be asked this way. The answer is noted, not required: it belongs to the platform, and it changes.
+  const raw = await (async () => {
+    const key = await webcrypto.subtle.importKey("raw", Buffer.from(idKey, "base64"), { name: "Ed25519" }, false, ["verify"]);
+    return webcrypto.subtle.verify({ name: "Ed25519" }, key, sig, new TextEncoder().encode(canonicalJson(payload)));
+  })().catch((e) => e.name);
+  t.diagnostic(`this Node's own check of the forgery: ${raw}`);
   assert.equal(await verifySignature({ payload, signature: sig.toString("base64"), algorithm: "Ed25519", public_key: idKey }, [idKey]), false);
   assert.equal(await verifySignature({ payload, signature: sig.toString("base64"), algorithm: "Ed25519" }, [idKey]), false);
 });

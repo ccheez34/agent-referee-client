@@ -240,8 +240,11 @@ export interface Capture {
 }
 
 export class RefereeError extends Error {
+  /** The HTTP status, or 0 when the service didn't answer with one. */
   status: number;
   body: any;
+  /** What this runtime can't do: "no_web_crypto" or "signature_check_unavailable" (0.13.2). Not set on the service's own errors. */
+  code?: "no_web_crypto" | "signature_check_unavailable";
 }
 
 export interface AgentRefereeOptions {
@@ -364,8 +367,12 @@ export class Seat {
 export function verifyOutcome(receipt: Receipt | Receipt["payload"], opts?: { seat?: Seat; acks?: StepAck[]; /** judge-3x2 / judge-3x3: the pieces you hold, by seat. */ pieces?: Record<string, (string | { text: string })[]> }): Promise<OutcomeCheck>;
 /** Check a rematch series from its receipts: hash links, game order and every running tally. Verify signatures separately. */
 export function verifySeries(receipts: (Receipt | Receipt["payload"])[]): Promise<{ ok: boolean; problems: string[]; tally: Tally | null }>;
-/** Standalone, offline signature check for a receipt or step acknowledgment. */
+/** Check a sealed-review receipt offline: what it's about, its votes and its verdict. Verify the signature separately. */
 export function verifyReviewOutcome(receipt: Receipt | Receipt["payload"], opts?: { task?: string; output?: string; pieces?: ReviewPiece[]; tier?: ReviewTier; panel?: PanelChoice }): Promise<ReviewCheck>;
+/**
+ * Standalone, offline signature check for a receipt or step acknowledgment. False means the signature isn't good. Where
+ * this runtime can't check Ed25519 signatures it throws a RefereeError with code "signature_check_unavailable" (0.13.2).
+ */
 export function verifySignature(doc: Receipt | StepAck, publicKeys: string[]): Promise<boolean>;
 /** Why a base64 Ed25519 public key can't be trusted (small-order, non-canonical, off the curve, or outside the prime-order subgroup), or null for a usable key (0.13.1). */
 export function weakKeyReason(publicKey: string): string | null;
