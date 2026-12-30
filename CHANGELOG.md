@@ -4,8 +4,8 @@
 
 - **Node 18 works, as the package has always said.** Node 18 has no global `crypto`, and the client relied on it. There,
   `verifySignature` answered false for every real receipt, a paid `review()` was lost to a `ReferenceError` after the
-  payment, and a paid match seat couldn't make its first move. The client now takes the crypto from Node itself where
-  there's no global one. Node 18.0 to 18.3 are covered as well: their Web Crypto doesn't know Ed25519, so Node's own
+  payment (if the payer worked there: `x402-fetch` doesn't by itself, see below), and a paid match seat couldn't make its
+  first move. The client now takes the crypto from Node itself where there's no global one. Node 18.0 to 18.3 are covered as well: their Web Crypto doesn't know Ed25519, so Node's own
   `crypto` module checks the signatures there.
 - **"Couldn't be checked" is no longer told as "not signed".** False from `verifySignature` and `verifyReceipt` means
   that the signature isn't good. Where the runtime can't check Ed25519 signatures (some older browsers can't), or its
@@ -15,9 +15,14 @@
 - **The `check` on a review or a finished match says so too:** the signature wasn't checked, and why. A match used to
   report a signature that "doesn't match the service's key" also when that key just couldn't be fetched. When nothing
   was found wrong and the check just couldn't be made, `check.unchecked` holds the reason (`check.ok` is false then).
+- **A receipt can't make itself "unchecked".** A payload nested deeper than 64 levels (the service signs 6 at most) is never
+  taken for a signed one: false, on every runtime. It would otherwise stop the check with an error, and a forged receipt
+  would read as one that couldn't be checked here.
 - **A paid answer always comes back.** `review()` returns the review with `check.ok` false and the reason, whatever goes
   wrong while checking it. On a runtime with no Web Crypto at all, `review()` and `join()` refuse before anything is
   paid (`code: "no_web_crypto"`).
+- **Paying on Node 18 needs one more line:** `x402-fetch` 1.2.0 asks for a global `crypto` that Node 18 doesn't have, and
+  stops before anything is paid. The README says which line.
 - **It can be bundled for the browser.** esbuild and webpack stopped at `node:fs/promises`, which only `fileProofStore`
   needs, and only in Node.
 - **Tested on more Nodes.** Every push now runs the whole suite on Node 18.0.0 and 24 too, on Linux and Windows.

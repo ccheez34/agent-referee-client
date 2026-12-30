@@ -237,3 +237,53 @@ test("GitHub's checks run the oldest Node that package.json allows", () => {
   const oldest = json("../package.json").engines.node.match(/^>=(\d+)$/)[1];
   assert.match(readFileSync(new URL("../.github/workflows/tests.yml", import.meta.url), "utf8"), new RegExp(`^ +node: \\["${oldest}\\.0\\.0", `, "m"));
 });
+
+// ---- whoever hands over a receipt can't choose that its bad signature reads as "couldn't be checked"
+const nested = (levels) => JSON.parse("[".repeat(levels) + "]".repeat(levels));
+test("a forged receipt nested thousands of levels deep reads as not signed, never as unchecked", async () => {
+  const c = await import("../src/index.mjs"), ref = new c.AgentReferee({ publicKeys: [R.public_key] });
+  for (const levels of [70, 3000, 20000]) {
+    const receipt = { ...good.receipt, payload: { ...good.receipt.payload, extra: nested(levels) } };
+    assert.equal(await c.verifySignature(receipt, [R.public_key]), false, `${levels} levels`);
+    const r = await ref.verifyReview(receipt, { task: good.given.task, output: good.given.output });
+    assert.deepEqual([r.ok, "unchecked" in r], [false, false], `${levels} levels`);
+    assert.match(r.problems[0], /^The receipt's signature doesn't check out/);
+  }
+});
+
+test("a payload 60 levels deep is still checked, and one that holds itself ends the count", async () => {
+  const c = await import("../src/index.mjs"), { publicKey, privateKey } = nc.generateKeyPairSync("ed25519");
+  const key = publicKey.export({ type: "spki", format: "der" }).subarray(12).toString("base64"), payload = { a: nested(60) };
+  const signature = nc.sign(null, Buffer.from(c.canonicalJson(payload)), privateKey).toString("base64");
+  assert.equal(await c.verifySignature({ payload, signature }, [key]), true);
+  const loop = {}; loop.a = loop; loop.b = [loop, loop];
+  assert.equal(await c.verifySignature({ payload: loop, signature }, [key]), false);
+});
+
+for (const [name, reason] of [["undefined", undefined], ["null", null], ["an empty text", ""]])
+  test(`a check that stops with ${name} as its error has stopped: not checked, never bad`, () => {
+    const verify = async (alg, key, sig, data) => (data.length > 1 ? Promise.reject(reason) : data[0] === 0x72);
+    return on({ global: webCryptoWith({ importKey: async () => "k", verify }), nodeVerify: broken }, async (c) => {
+      await assert.rejects(c.verifySignature(good.receipt, [R.public_key]), { code: "signature_check_unavailable", message: /stopped with an error \(it gave no reason\), so nothing was checked/ });
+    });
+  });
+
+test("a paid review whose receipt can't even be read comes back, with the service's key and without it", async () => {
+  const c = await import("../src/index.mjs");
+  for (const receipt of [null, undefined, "x", { ...good.receipt, payload: { ...good.receipt.payload, votes: "x" } }])
+    for (const pubkey of [true, false]) {
+      const s = service(c, { pubkey, answer: (a) => ({ ...a, receipt }) }), r = await s.ref.review(s.ask);
+      assert.deepEqual([s.sent.length, r.review_id, r.check.ok, "unchecked" in r.check], [1, good.receipt.payload.review_id, false, false]);
+      assert.ok(r.check.problems.length > 0 && Array.isArray(r.check.trusts));
+    }
+});
+
+test("no global crypto (Node 18): randomHex called before anything was awaited says to wait, not that there's no crypto", () => on({ global: undefined }, async (c) => {
+  // The client's own load of node:crypto may be done by now, so the first moment is made here: a fresh copy, asked at once.
+  const { execFileSync } = await import("node:child_process"), { pathToFileURL, fileURLToPath } = await import("node:url");
+  const code = `Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true, writable: true });
+    const c = import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL("../src/index.mjs", import.meta.url))).href)}).then((c) => { let first; try { first = c.randomHex(2).length; } catch (e) { first = e.message; } return c.sha256Hex("").then(() => console.log(JSON.stringify([first, c.randomHex(2).length]))); });`;
+  const [first, later] = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8" }));
+  assert.ok(first === 4 || /still being loaded.*awaited/.test(first), String(first));
+  assert.equal(later, 4);
+}));

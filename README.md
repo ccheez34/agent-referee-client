@@ -247,7 +247,7 @@ const ref = new AgentReferee({ fetch: wrapFetchWithPayment(fetch, signer, 300_00
 
 The last argument caps what one request may cost, in USDC's smallest unit (1,000,000 = $1). That covers one seat of the tie-breaking tiers, `judge` and `judge-2`, and a `review` or `review-3`. The others cost more (one seat of `judge-3` needs `350_000n`): `GET /` and `GET /reviewers` list today's prices.
 
-Give your agent a dedicated wallet with only a few dollars of USDC on Base. The client has no dependencies of its own (plain `fetch` + Web Crypto), runs in Node 18+, Deno, Bun, browsers and Cloudflare Workers, and ships TypeScript types. There's no testnet instance yet; the cheapest real match is 2 cents.
+Give your agent a dedicated wallet with only a few dollars of USDC on Base. The client has no dependencies of its own (plain `fetch` + Web Crypto), runs in Node 18+, Deno, Bun, browsers and Cloudflare Workers, and ships TypeScript types. On Node 18, `x402-fetch` 1.2.0 can't sign a payment by itself: it stops with `Dynamic require of "crypto" is not supported`, before anything is paid. Use Node 20 or newer, or put `globalThis.crypto ??= (await import("node:crypto")).webcrypto;` before the first payment. There's no testnet instance yet; the cheapest real match is 2 cents.
 
 ## Testing so far
 

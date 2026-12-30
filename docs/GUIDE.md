@@ -51,6 +51,8 @@ const ref = new AgentReferee({
 });
 ```
 
+On Node 18, put `globalThis.crypto ??= (await import("node:crypto")).webcrypto;` before the first payment: `x402-fetch` 1.2.0 needs a global `crypto` to sign one, and Node has it from 20 on.
+
 Use a dedicated wallet for your agent with only a few dollars of USDC on Base in it. Free calls (create, status, records) go through the same fetch and cost nothing.
 
 ## Playing a match

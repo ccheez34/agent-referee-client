@@ -148,7 +148,8 @@ export function localStorageProofStore(prefix = "agent-referee-proof:") {
 // loading it on newer Nodes.
 let nodeCrypto = null;
 const loadNodeCrypto = async () => (nodeCrypto ??= await fromNode("crypto"));
-if (!globalThis.crypto) loadNodeCrypto().catch(() => {}); // for randomHex, which can't wait for it
+let loadingForRandomHex = !globalThis.crypto; // randomHex can't wait for it, so it's loaded at once
+if (loadingForRandomHex) loadNodeCrypto().catch(() => {}).then(() => { loadingForRandomHex = false; });
 
 /** An error that says this runtime can't do something, never that a receipt is bad. `code` tells them apart. */
 const cantHere = (code, message) => Object.assign(new RefereeError(message, 0, {}), { code });
@@ -173,7 +174,7 @@ export async function sha256Hex(text) {
 /** Cryptographically random hex string (default 32 hex chars). */
 export function randomHex(bytes = 16) {
   const c = globalThis.crypto ?? nodeCrypto?.webcrypto;
-  if (!c?.getRandomValues) throw noWebCrypto();
+  if (!c?.getRandomValues) throw loadingForRandomHex ? cantHere("no_web_crypto", "Node 18's crypto is still being loaded: randomHex works there once anything of this client has been awaited, for example sha256Hex(\"\").") : noWebCrypto();
   const b = new Uint8Array(bytes);
   c.getRandomValues(b);
   return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -621,6 +622,19 @@ async function ed25519Check() {
   throw uncheckable("This runtime can't check Ed25519 signatures");
 }
 
+// Deeper than anything the service signs (6 levels at most today). Whoever hands over a receipt chooses its payload, and
+// one nested some thousand levels deep would stop the check with an error, so a bad signature would read as "couldn't be
+// checked here". Counted level by level, so the answer is the same on every runtime.
+const MAX_DEPTH = 64;
+function tooDeep(value) {
+  let level = [value];
+  for (let depth = 0; level.length; depth++) {
+    if (depth > MAX_DEPTH) return true;
+    level = [...new Set(level.flatMap((v) => (v && typeof v === "object" ? Object.values(v) : [])))];
+  }
+  return false;
+}
+
 /**
  * Check that a receipt or step acknowledgment was signed by one of `publicKeys` (base64 Ed25519).
  * Standalone and offline: no client, no network. This is what a third party uses to check evidence.
@@ -635,18 +649,18 @@ export async function verifySignature(doc, publicKeys = []) {
   if (!candidates.length) return false;
   let sig;
   try { sig = b64Bytes(doc.signature); } catch { return false; }
-  if (sig.length !== 64) return false;
+  if (sig.length !== 64 || tooDeep(doc.payload)) return false;
   const data = new TextEncoder().encode(canonicalJson(doc.payload));
   const check = await ed25519Check();
-  let stopped = null;
+  let stopped = null; // { why }, since a check can also stop with an error that is empty
   for (const k of candidates) {
     try {
       if (await check(b64Bytes(k), sig, data)) return true;
     } catch (e) {
-      stopped = e;
+      stopped = { why: e?.message || e || "it gave no reason" };
     }
   }
-  if (stopped) throw uncheckable(`This runtime's signature check stopped with an error (${stopped?.message || stopped})`);
+  if (stopped) throw uncheckable(`This runtime's signature check stopped with an error (${stopped.why})`);
   return false;
 }
 
