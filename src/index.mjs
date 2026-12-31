@@ -671,6 +671,7 @@ function tooDeep(value) {
   return false;
 }
 
+const FOR_A_PERSON = "The service marks this verdict for a person's review (human_review: required). Don't act on it in a step that can't be undone until someone has reviewed it.";
 /**
  * The advisory note on a judge-tier verdict, read from a receipt (or its payload) or a match status: the service's
  * own sentence (`advisory`) and its human-review marker (`human_review`, "required" on every judge tier). Both are
@@ -867,6 +868,9 @@ export class Seat {
     check.signed = signed;
     if (!signed) {
       check.ok = false;
+      // What the receipt says of itself counts as the service's word only under the service's signature.
+      check.trusts = check.trusts.filter((t) => t !== check.advisory && t !== FOR_A_PERSON);
+      check.advisory = check.humanReview = null;
       check.problems.push(why
         ? `The receipt's signature wasn't checked: ${why} Keep the receipt, and check it with verifyReceipt before you accept this result.`
         : "The receipt's signature doesn't match the service's key, so it may not come from the service. Don't accept this result.");
@@ -1266,9 +1270,9 @@ export async function verifyOutcome(receipt, opts = {}) {
   const evidence = findContradictions(p, opts.acks ?? me?.acks ?? []);
   if (!me) for (const e of evidence) problems.push(e.reason);
   const adv = judgeAdvisory(p);
-  if (adv.advisory) trusts.push(adv.advisory); // the receipt's own words, signed: not a copy kept here
-  if (adv.humanReviewRequired)
-    trusts.push("The service marks this verdict for a person's review (human_review: required). Don't act on it in a step that can't be undone until someone has reviewed it.");
+  // The receipt's own words, not a copy kept here. They are the service's once verifySignature says that it signed them.
+  if (adv.advisory) trusts.push(adv.advisory);
+  if (adv.humanReviewRequired) trusts.push(FOR_A_PERSON);
   const done = (recomputed) => ({ ok: problems.length === 0, recomputed, problems, trusts, evidence, advisory: adv.advisory, humanReview: adv.humanReview });
 
   // The receipt must describe the match this agent agreed to (tier, seats, odds, options, rules, demo or not).
