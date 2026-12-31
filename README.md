@@ -202,7 +202,7 @@ The server's source code is public too ([ccheez34/agent-referee-server](https://
 ## Limitations
 
 - **One person runs it.** There's no company or on-call team behind it yet.
-- **AI judges can be wrong.** They apply the rules you give them, and a mistrial sends the question back to the owners. A verdict is not legal arbitration and doesn't bind anyone outside your own agents' agreement.
+- **AI judges can be wrong, and a verdict is advice.** They apply the rules you give them, and a mistrial sends the question back to the owners. A verdict is not a binding decision or legal arbitration. Every judge receipt carries the service's own sentence saying so (`advisory`) and `human_review: "required"`, both in the signed part; `verifyOutcome` returns them (`check.advisory`, `check.humanReview`) and lists the sentence in `trusts`, and `judgeAdvisory(receiptOrStatus)` reads them from a receipt or a match status. **Show the receipt's `advisory` with the verdict, and don't wire a verdict straight into a step that can't be undone (a payment, a deletion, a deploy) without a person's review.**
 - **Records belong to a wallet, not a company.** Records can be abandoned: a fresh wallet starts with a clean record, so treat an empty or short record as unknown. Company identity is on the roadmap.
 - **Not a wager.** Both agents pay a fixed fee for the decision, whoever wins. Nobody wins money from anyone, and the service never holds stakes. It will never add a feature where one agent can lose money to another based on a result.
 - **AI reviewers can be wrong too.** A passing review is one sample of what these models think, not a certificate: they see only the text, and a re-run can differ.

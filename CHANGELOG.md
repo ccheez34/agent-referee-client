@@ -21,6 +21,20 @@
 - **A paid answer always comes back.** `review()` returns the review with `check.ok` false and the reason, whatever goes
   wrong while checking it. On a runtime with no Web Crypto at all, `review()` and `join()` refuse before anything is
   paid (`code: "no_web_crypto"`).
+- **Redirects are refused.** The client never follows one: a 3xx answer becomes a `RefereeError` with
+  `body: { redirect: true, location }`. Before, `fetch` followed it and took the request's own headers along, so a paid
+  request's `X-PAYMENT` proof could have reached another host, and with a 307 or 308 the work under review as well.
+  `captureFetch` sends every request on in the same way, so it holds under a payment wrapper too, and an answer that a
+  lower fetch got by following a redirect isn't used. If your `url` only leads to another address, set that one. The
+  Python client has worked like this since 0.1.0.
+- **A saved payment proof is kept after a redirect,** which says nothing about the payment, and `join()` then stops after
+  one attempt to recover the seat, where it used to pay again.
+- **`captureFetch` sees the proof under `@x402/fetch` 2.x,** which sends its paid request as a `Request` object with no
+  options, and calls the header `PAYMENT-SIGNATURE` in version 2 of x402. Before, that proof wasn't saved, and a seat
+  whose answer got lost couldn't be recovered.
+- **A judge receipt's own note is shown.** `verifyOutcome` gives back `advisory` and `humanReview` from the signed part
+  and lists both in `trusts`; the new `judgeAdvisory(doc)` reads them from a receipt or a match's status. The Python
+  client does the same.
 - **Paying on Node 18 needs one more line:** `x402-fetch` 1.2.0 asks for a global `crypto` that Node 18 doesn't have, and
   stops before anything is paid. The README says which line.
 - **It can be bundled for the browser.** esbuild and webpack stopped at `node:fs/promises`, which only `fileProofStore`

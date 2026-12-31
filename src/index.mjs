@@ -61,13 +61,21 @@ export function captureFetch(baseFetch = globalThis.fetch.bind(globalThis), opts
   const keyOf = (url, body) => `${url}|${typeof body === "string" ? body : ""}`;
   return {
     fetch: async (input, init = {}) => {
-      const headers = new Headers(init.headers || {});
-      const p = headers.get("X-PAYMENT");
-      const url = typeof input === "string" ? input : input.url;
-      const key = keyOf(url, init.body);
+      // A payment wrapper may pass a Request object and no options (@x402/fetch 2.x sends its paid retry as
+      // fetch(request)), so read the headers and the body from the Request too. The body is read from a clone; the
+      // request itself is sent untouched.
+      const isRequest = typeof Request !== "undefined" && input instanceof Request;
+      const headers = new Headers(isRequest ? input.headers : undefined);
+      for (const [k, v] of new Headers(init.headers || {})) headers.set(k, v);
+      // x402 version 1 sends X-PAYMENT; version 2 sends PAYMENT-SIGNATURE. Either is the proof.
+      const p = headers.get("X-PAYMENT") ?? headers.get("PAYMENT-SIGNATURE");
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      let body = init.body;
+      if (body === undefined && isRequest && input.body) body = await input.clone().text().catch(() => undefined);
+      const key = keyOf(url, body);
       let info = { url };
       try {
-        const b = JSON.parse(init.body);
+        const b = JSON.parse(body);
         info = { url, match_id: b.match_id, seat: b.seat };
       } catch {}
       if (p) {
@@ -75,10 +83,13 @@ export function captureFetch(baseFetch = globalThis.fetch.bind(globalThis), opts
         if (opts.store) await opts.store.save(key, p, info); // persist first, then send
         if (opts.onPayment) await opts.onPayment(url, p, info);
       }
-      const res = await baseFetch(input, init); // if this throws (no reply), the proof stays saved for recovery
-      // A definite answer from the service (2xx: seat issued; 4xx: payment never settled) means the proof
-      // is no longer needed. 5xx can come from a gateway after the seat was already claimed, so keep it.
-      if (p && res.status < 500 && opts.store?.remove) await opts.store.remove(key).catch(() => {});
+      // Never follow a redirect, even under a payment wrapper that rebuilds the request options for its paid request.
+      // If this throws (no reply), the proof stays saved for recovery.
+      const res = await baseFetch(input, { ...init, redirect: init.redirect === "error" ? "error" : "manual" });
+      // A definite answer from the service (2xx: seat issued; 4xx: payment never settled) means the proof is no
+      // longer needed. Keep it otherwise: a 5xx can come from a gateway after the seat was already claimed, and a
+      // redirect (a 3xx, or status 0 in browsers) says nothing about what happened to the payment.
+      if (p && (res.ok || (res.status >= 400 && res.status < 500)) && opts.store?.remove) await opts.store.remove(key).catch(() => {});
       return res;
     },
     /** The proof sent with a request to `url` with this exact JSON body string. */
@@ -243,8 +254,8 @@ export class AgentReferee {
   }
 
   /**
-   * Re-issue a seat you paid for but never received a token for. `payment` is the exact X-PAYMENT
-   * header value from the paid join. No new charge. Returns { seat, seat_token, match }.
+   * Re-issue a seat you paid for but never received a token for. `payment` is the exact payment header value from
+   * the paid join (X-PAYMENT, or PAYMENT-SIGNATURE under x402 version 2). No new charge. Returns { seat, seat_token, match }.
    */
   recover(matchId, payment) {
     return this._call("POST", `/matches/${matchId}/recover`, { payment });
@@ -255,7 +266,30 @@ export class AgentReferee {
       method,
       headers: { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
+      // Never follow a redirect: fetch would resend custom headers, X-PAYMENT included, to wherever it points.
+      // A payment wrapper must pass these options on to its paid request for this to cover that request too.
+      redirect: "manual",
     });
+    if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
+      // Browsers hide the status and the target of a redirect (status 0, no headers).
+      const location = res.headers?.get?.("location") ? String(res.headers.get("location")).slice(0, 200) : null;
+      throw new RefereeError(
+        `${this.url} answered with a redirect (${res.status ? `HTTP ${res.status}` : "status hidden by the browser"}` +
+          `${location ? ` to ${location}` : ""}). The client never follows redirects, so nothing was sent to another ` +
+          "address; a paid request's proof went only to the client's url. Check the client's url.",
+        res.status,
+        { redirect: true, location },
+      );
+    }
+    if (res.redirected) {
+      // The fetch passed in followed a redirect itself, so this answer came from another address. Don't use it.
+      throw new RefereeError(
+        `A redirect was followed below the client, to ${String(res.url).slice(0, 200)}, so this answer isn't used. ` +
+          "Make sure the fetch you passed in (or its payment wrapper) keeps the request's options, or put captureFetch under it.",
+        res.status,
+        { redirect: true, location: String(res.url).slice(0, 200) },
+      );
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new RefereeError(data.error || `HTTP ${res.status}`, res.status, data);
     return data;
@@ -334,13 +368,15 @@ export class AgentReferee {
         // payment proof right away, instead of paying again or waiting for a restart.
         const payment = this.capture?.lastPayment(this.url + path, JSON.stringify(body));
         if (!payment) throw e;
+        // A redirect won't go away by paying again: try recovering once, then stop.
+        const redirected = e instanceof RefereeError && e.body?.redirect === true;
         try {
           r = await this.recover(matchId, payment);
           break;
         } catch (re) {
           // 404: that payment never claimed a seat, so it never settled. Safe to try joining again.
           if (re instanceof RefereeError && re.status === 404) {
-            if (retries-- > 0) continue;
+            if (!redirected && retries-- > 0) continue;
             throw e; // out of retries: report why the join failed, not the recovery lookup
           }
           throw re;
@@ -633,6 +669,20 @@ function tooDeep(value) {
     level = [...new Set(level.flatMap((v) => (v && typeof v === "object" ? Object.values(v) : [])))];
   }
   return false;
+}
+
+/**
+ * The advisory note on a judge-tier verdict, read from a receipt (or its payload) or a match status: the service's
+ * own sentence (`advisory`) and its human-review marker (`human_review`, "required" on every judge tier). Both are
+ * in the signed part of a judge receipt. Show `advisory` wherever you show a verdict, and hold the verdict for a
+ * person when `humanReviewRequired` is true. Luck tiers and reviews have neither: { advisory: null, ... false }.
+ * @returns {{ advisory: string|null, humanReview: string|null, humanReviewRequired: boolean }}
+ */
+export function judgeAdvisory(doc) {
+  const p = doc?.payload ?? doc ?? {};
+  const advisory = typeof p.advisory === "string" && p.advisory.trim() ? p.advisory : null;
+  const humanReview = typeof p.human_review === "string" ? p.human_review : null;
+  return { advisory, humanReview, humanReviewRequired: humanReview === "required" };
 }
 
 /**
@@ -1215,7 +1265,11 @@ export async function verifyOutcome(receipt, opts = {}) {
   const me = opts.seat;
   const evidence = findContradictions(p, opts.acks ?? me?.acks ?? []);
   if (!me) for (const e of evidence) problems.push(e.reason);
-  const done = (recomputed) => ({ ok: problems.length === 0, recomputed, problems, trusts, evidence });
+  const adv = judgeAdvisory(p);
+  if (adv.advisory) trusts.push(adv.advisory); // the receipt's own words, signed: not a copy kept here
+  if (adv.humanReviewRequired)
+    trusts.push("The service marks this verdict for a person's review (human_review: required). Don't act on it in a step that can't be undone until someone has reviewed it.");
+  const done = (recomputed) => ({ ok: problems.length === 0, recomputed, problems, trusts, evidence, advisory: adv.advisory, humanReview: adv.humanReview });
 
   // The receipt must describe the match this agent agreed to (tier, seats, odds, options, rules, demo or not).
   if (me?.requested) await checkSettings(p, me.requested, problems);
