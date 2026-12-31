@@ -35,6 +35,9 @@
 - **A judge receipt's own note is shown.** `verifyOutcome` gives back `advisory` and `humanReview` from the signed part
   and lists both in `trusts`; the new `judgeAdvisory(doc)` reads them from a receipt or a match's status. The Python
   client does the same.
+- **The pages say what the `judge` tiers do: they compare.** AI evaluators compare two positions by rules that both sides
+  agreed to, and the result is advice to the owners, not a ruling. Only the words in the README, the guide and the
+  package's description changed: every name in the code, in the API and in receipts is as it was.
 - **Paying on Node 18 needs one more line:** `x402-fetch` 1.2.0 asks for a global `crypto` that Node 18 doesn't have, and
   stops before anything is paid. The README says which line.
 - **It can be bundled for the browser.** esbuild and webpack stopped at `node:fs/promises`, which only `fileProofStore`
