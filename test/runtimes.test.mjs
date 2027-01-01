@@ -79,6 +79,20 @@ test("no global crypto (Node 18): a paid seat plays, and its commitment holds wh
   assert.equal(commit.commitment, nc.createHash("sha256").update(`${reveal.value}:${reveal.nonce}`).digest("hex"));
 }));
 
+test("no way to hash anything: a payment's proof is saved all the same, under a key of its own", () => on({ global: {}, without: ["subtle"] }, async (c) => {
+  const held = new Map(), store = { save: (k, p) => void held.set(k, p), remove: (k) => void held.delete(k) };
+  const f = c.captureFetch(async () => { throw new TypeError("fetch failed"); }, { store });
+  for (const p of ["proof-1", "proof-2"]) await assert.rejects(f.fetch("https://x.test/join/rps", { method: "POST", body: "{}", headers: { "X-PAYMENT": p } }), /fetch failed/);
+  assert.deepEqual([...held.values()], ["proof-1", "proof-2"]);
+}));
+
+test("the move that is drawn by default leans to none of the three", () => on({ global: { ...webCryptoWith({}), getRandomValues: (a) => { new Uint8Array(a.buffer).fill(0).set([0, 1], 0); return a; } } }, async (c) => {
+  // One byte has 256 values, which three doesn't divide: a third of them would come up more often. Four bytes are drawn.
+  const phases = [{ phase: "commit", round: 1 }, { phase: "reveal", round: 1 }, { phase: "done" }], sent = [];
+  await new c.Seat({ timeoutMs: 1000, waitFor: async () => phases.shift(), _call: async (_m, _p, body) => (sent.push(body), {}) }, "m", "alpha", "tok", "rps").play();
+  assert.equal(sent[1].value, "paper"); // the bytes 0, 1, 0, 0 are 256 read as four, and 0 read as one
+}));
+
 test("no global crypto (Node 18): randomHex is ready as soon as the client's import has returned", () => on({ global: undefined }, async (c) => {
   await new Promise((r) => setTimeout(r, 0));
   assert.match(c.randomHex(), /^[0-9a-f]{32}$/);

@@ -150,6 +150,35 @@ test("judging again: no answer, and a 409, leave it to the match to say where it
   }
 });
 
+test("judging again is asked for until an answer comes, while the match still stands at its error", async () => {
+  let asked = 0;
+  const { m, seat } = room({ tier: "judge", line: () => (++asked < 3 ? lost() : json({ ok: true })), status: (st) => ({ ...st, phase: asked < 3 ? "error" : "done", waiting_on: [] }) });
+  assert.equal((await seat.retryJudge()).phase, "done");
+  assert.deepEqual(m.sent, ["retry-judge", "retry-judge", "retry-judge"]);
+  let gone = 0; // the service began again by itself in the meantime
+  const alone = room({ tier: "judge", line: () => { gone++; lost(); }, status: (st) => ({ ...st, phase: gone ? "done" : "error", waiting_on: [] }) });
+  assert.equal((await alone.seat.retryJudge()).phase, "done");
+  assert.deepEqual(alone.m.sent, ["retry-judge"]);
+});
+
+test("a submit that is lost is sent again whatever the status says of a round, which a comparison has none of", async () => {
+  for (const round of [null, 0, 1]) {
+    const { m, seat } = room({ tier: "judge", line: (_a, n, send) => (n === 1 ? lost() : send()), status: (st) => ({ ...st, round }) });
+    assert.equal((await seat.submit("our side")).phase, "done");
+    assert.deepEqual(m.sent, ["submit", "submit"]);
+  }
+});
+
+test("a rematch is asked for until an answer comes; the service's no is an error, also after a lost answer", async () => {
+  const over = { phase: "done", rematch: { next_match_id: "m2" } };
+  for (const [what, line, sends, message] of [["lost twice", (_a, n) => (n < 3 ? lost() : json({ ok: true })), 3, /here the next match/], ["a 409", () => json({ error: "This series is over." }, 409), 1, /series is over/], ["lost, then a 409", (_a, n) => (n === 1 ? lost() : json({ error: "This series is over." }, 409)), 2, /series is over/]]) {
+    const { m, seat } = room({ line, status: (st) => ({ ...st, ...over }) });
+    seat.client.join = async (id, s) => { throw new Error(`here the next match ${id} would be joined as ${s}`); };
+    await assert.rejects(seat.rematch(), message, what);
+    assert.equal(m.sent.length, sends, what);
+  }
+});
+
 test("waiting for the other side's rematch goes on through looks that get no answer", async () => {
   let looks = 0;
   const ref = new AgentReferee({ url: "https://x.test", pollMs: 1, timeoutMs: 300, fetch: async (u) => {

@@ -141,7 +141,78 @@ test("a payment that the service refuses isn't followed by another one, except a
 test("a payment that did claim the seat, in a match that is over: join says so and hands over the match", async () => {
   const over = { seat: "alpha", note: "over", match: { ...MATCH, phase: "done", receipt: { a: 1 } } };
   const s = setup({ join: dropped, recover: () => json(over) });
-  await assert.rejects(s.ref.join("m1", "alpha"), (e) => e instanceof RefereeError && /already over/.test(e.message) && e.body.match.receipt.a === 1);
+  await assert.rejects(s.ref.join("m1", "alpha"), (e) => e instanceof RefereeError && /already over/.test(e.message) && e.body.match.receipt.a === 1 && !JSON.stringify(e.body).includes("proof-1"));
+});
+
+test("a try that fails before it has paid asks about no older payment: a seat that is in use keeps its token", async () => {
+  let down = false; // the connection is gone before the service can ask for a payment
+  const s = setup({}), fetch = s.ref.fetch; s.ref.fetch = async (u, i) => (down && u.includes("/join/") ? dropped() : fetch(u, i));
+  assert.equal((await s.ref.join("m1", "alpha")).token, "t1");
+  down = true;
+  await assert.rejects(s.ref.join("m1", "alpha"), /fetch failed/);
+  assert.deepEqual([s.log, s.signed()], [["join proof-1"], 1]);
+});
+
+test("a store that can't save stops the join at once: nothing is sent, nothing more is signed, nothing is asked", async () => {
+  const s = setup({ store: memory({ save: async () => { throw new Error("disk full"); } }) });
+  await assert.rejects(s.ref.join("m1", "alpha"), /disk full/);
+  assert.deepEqual([s.log, s.signed()], [[], 1]);
+});
+
+/** A match in play for a recovered seat, whose token a recovery request that came late has voided. */
+function voided({ recover = () => TOKEN("newest"), from = "join", line = (_n, send) => send() } = {}) {
+  let phase = "commit", token = "t-voided-by-a-late-recovery"; const steps = [];
+  const s = setup({
+    join: dropped, recover: inTurn([() => TOKEN("t1"), (p) => { const a = recover(p); token = "newest"; return a; }]), status: () => json({ ...MATCH, phase, round: 1, waiting_on: ["alpha"] }),
+    store: from === "join" ? memory() : memory({ list: async () => [{ key: "k", proof: "proof-1", match_id: "m1", seat: "alpha" }] }),
+  });
+  const fetch = s.ref.fetch;
+  s.ref.fetch = async (u, i) => {
+    const step = u.split("/m1/")[1]; if (!["commit", "reveal"].includes(step)) return fetch(u, i);
+    const b = JSON.parse(i.body); steps.push([step, b.seat_token]);
+    return line(steps.length, () => {
+      if (b.seat_token !== token) return json({ error: "Invalid seat or seat_token." }, 403);
+      phase = step === "commit" ? "reveal" : "done"; return json({ ok: true });
+    });
+  };
+  return { s, steps, end: () => { phase = "done"; }, seat: async () => (from === "join" ? s.ref.join("m1", "alpha") : (await s.ref.recoverPending(s.store))[0].seat) };
+}
+
+test("a recovered seat whose token a late recovery request has voided asks for it once more, and the match is played", async () => {
+  for (const from of ["join", "recoverPending"]) {
+    const v = voided({ from }), seat = await v.seat();
+    assert.equal((await seat.play(() => "rock")).phase, "done", from);
+    assert.deepEqual(v.steps, [["commit", "t1"], ["commit", "newest"], ["reveal", "newest"]], from);
+    assert.deepEqual(v.s.log.slice(-2), ["recover proof-1", "recover proof-1"], from);
+    assert.ok(!JSON.stringify(Object.entries(seat).filter(([k]) => k !== "client")).includes("proof-1"), "the seat doesn't show its payment");
+  }
+});
+
+test("... also if that answer is lost; not for ever, and not for a seat that wasn't recovered", async () => {
+  const lost = voided({ recover: inTurn([dropped, () => TOKEN("newest")]) });
+  assert.equal((await (await lost.seat()).play(() => "rock")).phase, "done");
+  assert.equal(lost.s.log.filter((l) => l.startsWith("recover")).length, 3);
+  const other = voided({ recover: () => TOKEN("still-not-the-one") }); // somebody else holds the seat now
+  await assert.rejects((await other.seat()).play(), /Invalid seat/);
+  assert.deepEqual(other.steps, [["commit", "t1"], ["commit", "still-not-the-one"]]);
+  const over = voided({ recover: () => { over.end(); return json({ seat: "alpha", note: "over", match: { ...MATCH, phase: "done" } }); } });
+  assert.equal((await (await over.seat()).play()).phase, "done"); // it ended while the token was asked for
+  assert.deepEqual(over.steps, [["commit", "t1"]]);
+  // Once it has the new token, a lost step is sent again with it: asking anew would only void one more.
+  const twice = voided({ line: (n, send) => (n === 2 ? dropped() : send()) });
+  assert.equal((await (await twice.seat()).play(() => "rock")).phase, "done");
+  assert.deepEqual([twice.steps.slice(0, 3), twice.s.log.filter((l) => l.startsWith("recover")).length], [[["commit", "t1"], ["commit", "newest"], ["commit", "newest"]], 2]);
+  // No other refusal has to do with the token.
+  for (const status of [400, 404, 409, 422]) {
+    const no = voided({ line: () => json({ error: "no" }, status) });
+    await assert.rejects((await no.seat()).play(), (e) => e.status === status);
+    assert.deepEqual([no.steps.length, no.s.log.filter((l) => l.startsWith("recover")).length], [1, 1], String(status));
+  }
+  const none = voided({ recover: NONE });
+  await assert.rejects((await none.seat()).play(), /No seat in this match/);
+  const plain = voided(), seat = new Seat(plain.s.ref, "m1", "alpha", "wrong", "rps");
+  await assert.rejects(seat.play(), /Invalid seat/);
+  assert.deepEqual([plain.steps, plain.s.log], [[["commit", "wrong"]], []]);
 });
 
 test("a proof store whose remove returns nothing, throws, rejects or is missing never costs the answer paid for", async () => {

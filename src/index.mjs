@@ -85,16 +85,17 @@ export function captureFetch(baseFetch = globalThis.fetch.bind(globalThis), opts
       let body = init.body;
       if (body === undefined && isRequest && input.body) body = await input.clone().text().catch(() => undefined);
       const key = keyOf(url, body);
-      const savedAs = p && opts.store ? `${key}|${(await sha256Hex(p)).slice(0, 16)}` : "";
+      // A key of its own for each proof; the proof itself is that key where the runtime has nothing to hash it with.
+      const savedAs = p && opts.store ? `${key}|${await sha256Hex(p).then((h) => h.slice(0, 16), () => p)}` : "";
       let info = { url };
       try {
         const b = JSON.parse(body);
         info = { url, match_id: b.match_id, seat: b.seat };
       } catch {}
       if (p) {
-        payments.set(key, p);
         if (opts.store) await opts.store.save(savedAs, p, info); // persist first, then send
         if (opts.onPayment) await opts.onPayment(url, p, info);
+        payments.set(key, p); // if one of those two failed, nothing is sent, and there's nothing to ask about
       }
       // Never follow a redirect, even under a payment wrapper that rebuilds the request options for its paid request.
       // If this throws (no reply), the proof stays saved for recovery.
@@ -110,6 +111,10 @@ export function captureFetch(baseFetch = globalThis.fetch.bind(globalThis), opts
 // The service's own no (a 4xx, but for a 429) or a redirect: asking once more doesn't change it. Anything else (no connection,
 // a 5xx, a 429, an answer that broke off) leaves open what became of the request.
 const isNo = (e) => e instanceof RefereeError && (e.body?.redirect === true || (e.status >= 400 && e.status < 500 && e.status !== 429));
+
+// The payment that a recovered seat was recovered with. Kept here and not on the seat, so that a seat that gets logged
+// doesn't show it.
+const recoveredWith = new WeakMap();
 
 /** Takes a proof out of a store. A store that fails here, or that returns no promise, never costs the answer paid for. */
 async function forget(store, key) {
@@ -261,7 +266,9 @@ export class AgentReferee {
         const r = await this._recoverAny(e.match_id, [e.proof]); // null: that payment has no seat, so it never settled
         if (r?.seat_token) {
           const st = r.match ?? (await this.status(e.match_id));
-          recovered.push({ match_id: e.match_id, seat: new Seat(this, e.match_id, r.seat, r.seat_token, st.tier) });
+          const seat = new Seat(this, e.match_id, r.seat, r.seat_token, st.tier);
+          recoveredWith.set(seat, e.proof);
+          recovered.push({ match_id: e.match_id, seat });
         }
         await forget(store, e.key); // recovered, without a seat, or the match is already over: the proof is no longer needed
       } catch {} // it can't be known now (network trouble): keep the proof and try again next time
@@ -277,7 +284,10 @@ export class AgentReferee {
     return this._call("POST", `/matches/${matchId}/recover`, { payment });
   }
 
-  /** Asks for the seat that one of these payments claimed. Null if none of them has one; throws if that can't be known now. */
+  /**
+   * Asks for the seat that one of these payments claimed: the service's answer, and the payment. Null if none of them has
+   * one; throws if that can't be known now.
+   */
   async _recoverAny(matchId, payments) {
     let unsure = null;
     for (const payment of payments) {
@@ -289,7 +299,7 @@ export class AgentReferee {
           await this.waitFor(matchId, (st) => st.phase !== "joining" || !(st.seats ?? []).some((x) => x.seat === r.seat && x.joined));
           r = await this.recover(matchId, payment);
         }
-        return r;
+        return { ...r, payment };
       } catch (e) {
         // 404: no seat was claimed with that payment (400: it never had the form of one), so it hasn't settled.
         if (!(e instanceof RefereeError && (e.status === 404 || e.status === 400))) unsure ??= { e };
@@ -405,7 +415,9 @@ export class AgentReferee {
     // a moment later: they stay on this list, and are asked about again whenever an attempt fails.
     const own = `${matchId}|${seat}`, unsettled = this._unsettled.get(own) ?? new Set();
     let r = unsettled.size ? await this._recoverAny(matchId, unsettled) : null;
+    const lastSent = () => this.capture?.lastPayment(this.url + path, JSON.stringify(body));
     while (!r) {
+      const before = lastSent();
       try {
         const answer = await this._call("POST", path, body);
         if (!answer.seat_token) throw new RefereeError("The service's answer to this join has no seat token in it.", 200, answer);
@@ -423,7 +435,7 @@ export class AgentReferee {
         }
         // Paid but no seat_token back (dropped connection, gateway error, an answer that broke off)? Try to recover the
         // seat with the payment proof right away, instead of paying again or waiting for a restart.
-        const payment = this.capture?.lastPayment(this.url + path, JSON.stringify(body));
+        const now = lastSent(), payment = now === before ? undefined : now; // none if this try failed before it paid
         const refused = status >= 400 && status < 500; // the service's own no: this payment never settles
         if (payment && !refused) this._unsettled.set(own, unsettled.add(payment));
         const payments = new Set([...(payment ? [payment] : []), ...[...unsettled].reverse()]); // the newest first
@@ -435,8 +447,10 @@ export class AgentReferee {
       }
     }
     this._unsettled.delete(own);
-    if (!r.seat_token) throw new RefereeError("Your payment did claim this seat, but the match is already over, so there is nothing left to play. Its result and its receipt are public: status(match_id).", 200, r);
+    const { payment, ...answer } = r; // the payment of a recovered seat: it goes into no error and onto no seat
+    if (!r.seat_token) throw new RefereeError("Your payment did claim this seat, but the match is already over, so there is nothing left to play. Its result and its receipt are public: status(match_id).", 200, answer);
     const out = new Seat(this, matchId, seat, r.seat_token, st.tier);
+    if (payment) recoveredWith.set(out, payment);
     // The settings this agent agreed to: what it created, or else what the match showed when it joined.
     out.requested = this._requested.get(matchId) ?? settingsOf({ ...st, seats: (st.seats ?? []).map((x) => x.seat ?? x).filter((x) => x !== "mediator") });
     await out._addAck(r.ack);
@@ -821,25 +835,42 @@ export class Seat {
   }
 
   /**
-   * One step of a match, sent until the service has it or says no (0.13.2). Without an answer nobody knows whether the step
-   * arrived, and one that never does is a forfeit. So the match is asked whether it still waits for this seat, and only
-   * then is the step sent again. One that arrives twice changes nothing: the service keeps the first. The signed
-   * acknowledgment is lost with its answer. A step names its round, so that the service can refuse one that the network
-   * delivers a whole round late (it doesn't look at that yet, and counts it for the round it arrives in).
+   * A step of a match (commit, reveal, submit): still open while the match waits for this seat at this step of this round.
+   * It names its round, so that the service can refuse one that the network delivers a whole round late (it doesn't look at
+   * that yet, and counts it for the round it arrives in).
    */
-  async _step(action, extra, round) {
-    const deadline = Date.now() + this.client.timeoutMs;
+  _step(action, extra, round) {
+    return this._send(action, { ...extra, round }, (st) => st.phase === action && (round === undefined || st.round === round) && (st.waiting_on?.includes(this.seat) ?? true));
+  }
+
+  /**
+   * One request of this seat, sent until the service has it or says no (0.13.2). Without an answer nobody knows whether it
+   * arrived, and a step that never does is a forfeit. So the match is asked whether the request is still `open`, and only
+   * then is it sent again. One that arrives twice changes nothing: the service keeps the first, and says so with the
+   * status `taken`. The signed acknowledgment is lost with its answer.
+   */
+  async _send(action, extra, open, taken = 409) {
+    const deadline = Date.now() + this.client.timeoutMs, payment = recoveredWith.get(this);
+    let renew = false, renewed = false;
     for (let again = false; ; again = true) {
       let r = null;
       try {
-        r = await this.client._call("POST", `/matches/${this.matchId}/${action}`, { seat: this.seat, seat_token: this.token, ...extra, round }, { ackOnly: true });
+        if (renew) {
+          const { seat_token } = await this.client.recover(this.matchId, payment);
+          if (!seat_token) return; // the match has ended in the meantime
+          this.token = seat_token;
+          renew = false;
+        }
+        r = await this.client._call("POST", `/matches/${this.matchId}/${action}`, { seat: this.seat, seat_token: this.token, ...extra }, { ackOnly: true });
       } catch (e) {
-        if (again && e?.status === 409) return; // the try without an answer did arrive, or the time for this step is over
-        if (isNo(e) || Date.now() > deadline) throw e;
+        if (again && e?.status === taken) return; // the try without an answer did arrive, or the time for it is over
+        // A recovery request that the network delivers late voids the token that came after it. The payment still holds the
+        // seat, so the token is asked for once more.
+        if (e?.status === 403 && payment && !renewed) renew = renewed = true;
+        else if (isNo(e) || Date.now() > deadline) throw e;
       }
       if (r) return this._addAck(r.ack);
-      const st = await this.client.waitFor(this.matchId, () => true);
-      if (st.phase !== action || st.round !== round || !(st.waiting_on?.includes(this.seat) ?? true)) return;
+      if (!open(await this.client.waitFor(this.matchId, () => true))) return;
       await sleep(this.client.pollMs);
     }
   }
@@ -851,7 +882,7 @@ export class Seat {
   async play(chooseMove) {
     const isRps = this.tier === "rps" || this.tier === "rps-bo3";
     const c = await webCrypto();
-    const pick = chooseMove || (() => ["rock", "paper", "scissors"][c.getRandomValues(new Uint8Array(1))[0] % 3]);
+    const pick = chooseMove || (() => ["rock", "paper", "scissors"][c.getRandomValues(new Uint32Array(1))[0] % 3]);
     for (;;) {
       const st = await this.playRound(isRps ? pick() : undefined);
       if (["done", "expired", "error"].includes(st.phase)) {
@@ -898,9 +929,9 @@ export class Seat {
    */
   async retryJudge() {
     try {
-      await this.client._call("POST", `/matches/${this.matchId}/retry-judge`, { seat: this.seat, seat_token: this.token }, { ackOnly: true });
+      await this._send("retry-judge", {}, (st) => st.phase === "error");
     } catch (e) {
-      if (isNo(e) && e.status !== 409) throw e; // 409: already retrying or done. No answer: the match says where it stands
+      if (e?.status !== 409) throw e; // 409: already retrying or done
     }
     return this._finishJudged(await this.client.waitFor(this.matchId, (st) => st.phase === "done"));
   }
@@ -920,14 +951,12 @@ export class Seat {
    * @returns {Promise<Seat>}
    */
   async rematch(opts = {}) {
-    const r = await this.client._call("POST", `/matches/${this.matchId}/rematch`, { seat: this.seat, seat_token: this.token });
-    await this._addAck(r.ack);
-    let next = r.rematch?.next_match_id;
+    await this._send("rematch", {}, () => true, null); // free, and asking twice changes nothing
     const deadline = Date.now() + (opts.timeoutMs ?? this.client.timeoutMs);
-    while (!next) {
-      if (Date.now() > deadline) throw new RefereeError("The other side didn't ask for a rematch in time. Nothing was charged.", 0, r);
+    let next;
+    while (!(next = (await this.client._look(this.matchId)).st?.rematch?.next_match_id)) {
+      if (Date.now() > deadline) throw new RefereeError("The other side didn't ask for a rematch in time. Nothing was charged.", 0, {});
       await sleep(this.client.pollMs);
-      next = (await this.client._look(this.matchId)).st?.rematch?.next_match_id;
     }
     if (this.requested) this.client._requested.set(next, this.requested);
     return this.client.join(next, this.seat, opts);
