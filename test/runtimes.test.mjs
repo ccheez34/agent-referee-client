@@ -117,7 +117,7 @@ test("no way to check a signature: a paid review and a finished match still come
   assert.match(r.check.problems.join(" "), /signature wasn't checked/);
   assert.match(r.check.unchecked, /^This runtime can't check Ed25519 signatures/);
   const { ok, signed, problems, unchecked } = await seatOf(c, new c.AgentReferee({ publicKeys: [M.public_key] }))._check(played.receipt);
-  assert.deepEqual([ok, signed], [false, false]);
+  assert.deepEqual([ok, signed], [false, null], "not checked isn't bad");
   assert.equal(problems.length, 1 + played.seat.acks.length, problems.join("\n"));
   assert.match(problems[0], /^The receipt's signature wasn't checked: This runtime can't check .* Keep the receipt/);
   for (const p of problems.slice(1)) assert.match(p, /^The signature on the service's acknowledgment of your \w+ wasn't checked: This runtime can't check/);
@@ -187,7 +187,7 @@ test("the service's key can't be fetched after a payment: the review comes back,
   assert.equal(s.sent.length, 1);
   assert.equal(r.receipt.payload.review_id, good.receipt.payload.review_id);
   assert.equal(r.check.ok, false);
-  assert.match(r.check.problems.join(" "), /^This review's signature wasn't checked: fetch failed\. Keep the receipt/);
+  assert.match(r.check.problems.join(" "), /^The receipt's signature wasn't checked: fetch failed\. Keep the receipt/);
   assert.deepEqual([r.check.problems.length, r.check.unchecked, r.check.trusts.length > 0], [1, "fetch failed.", true]);
   // The rest is checked all the same, without the key: a review of another output is told so.
   const lied = service(c, { pubkey: false, answer: (a) => ({ ...a, receipt: { ...a.receipt, payload: { ...a.receipt.payload, output_sha256: "0".repeat(64) } } }) }), l = await lied.ref.review(lied.ask);
@@ -278,12 +278,60 @@ test("a paid review whose receipt can't even be read comes back, with the servic
     }
 });
 
+test("one signature has one text: a blank in it or a changed spare bit reads as not signed", async () => {
+  const c = await import("../src/index.mjs"), { signature } = good.receipt, LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const spare = signature.slice(0, 85) + LETTERS[LETTERS.indexOf(signature[85]) ^ 1] + "==";
+  assert.deepEqual([atob(spare) === atob(signature), atob(` ${signature}`) === atob(signature)], [true, true], "the same bytes, in other texts");
+  for (const text of [spare, ` ${signature}`, `${signature}\n`, signature.slice(0, 40) + " " + signature.slice(40), signature.replace(/=+$/, ""), { toString: () => signature }, [signature]])
+    assert.equal(await c.verifySignature({ ...good.receipt, signature: text }, [R.public_key]), false, JSON.stringify(text));
+  assert.equal(await c.verifySignature(good.receipt, [R.public_key]), true);
+});
+
+test("a payload that can't be measured or written out reads as not signed: whoever hands it over doesn't pick the answer", async () => {
+  const c = await import("../src/index.mjs");
+  let reads = 0; // the last one stands for a payload that can be written out and not measured, or the other way round
+  const unreadable = [{ get a() { throw new RangeError("too large"); } }, { a: 1n }, { get a() { if (++reads % 3 === 0) throw new RangeError("too large"); return 1; } }];
+  for (const payload of unreadable) {
+    assert.equal(await c.verifySignature({ ...good.receipt, payload }, [R.public_key]), false);
+    assert.match((await new c.AgentReferee({ publicKeys: [R.public_key] }).verifyReview({ ...good.receipt, payload: { ...good.receipt.payload, more: 1n } }, {})).problems[0], /doesn't check out/);
+  }
+});
+
+test("a payload deeper than the service ever signs is never taken for a signed one, not even under a trusted key", async () => {
+  const c = await import("../src/index.mjs"), { generateKeyPairSync, sign } = await import("node:crypto"), { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const key = publicKey.export({ format: "der", type: "spki" }).subarray(12).toString("base64");
+  const at = async (levels) => { let payload = { a: 1 }; for (let k = 1; k < levels; k++) payload = { a: payload }; return c.verifySignature({ payload, signature: sign(null, Buffer.from(c.canonicalJson(payload)), privateKey).toString("base64") }, [key]); };
+  assert.deepEqual([await at(6), await at(60), await at(70)], [true, true, false]);
+});
+
+test("whose key counts: the one passed in, then the client's pinned one, then the service's own list with its retired ones", async () => {
+  const c = await import("../src/index.mjs"), W = M.public_key, asked = [];
+  const at = (publicKeys, list) => new c.AgentReferee({ publicKeys, url: "https://x.test", fetch: async (u) => (asked.push(new URL(u).pathname), new Response(JSON.stringify(list))) });
+  for (const [ref, opts, want] of [[at([W]), { publicKeys: [R.public_key] }, true], [at([R.public_key]), { publicKeys: [W] }, false], [at([R.public_key]), {}, true], [at([W]), {}, false]]) {
+    assert.equal(await ref.verifyReceipt(good.receipt, opts), want);
+    assert.equal((await ref.verifyReview(good.receipt, { ...opts })).problems.some((p) => /doesn't check out/.test(p)), !want);
+  }
+  assert.deepEqual(asked, []);
+  for (const [list, want] of [[{ public_key: W, history: [{ public_key: R.public_key }] }, true], [{ public_key: R.public_key }, true], [{ public_key: W, history: [] }, false]]) assert.equal(await at(undefined, list).verifyReceipt(good.receipt), want);
+  assert.deepEqual(asked, ["/pubkey", "/pubkey", "/pubkey"]);
+});
+
+test("verifyReview without the service's key answers what it can, and throws nothing", async () => {
+  const c = await import("../src/index.mjs"), s = service(c, { pubkey: false });
+  const mine = await s.ref.verifyReview(good.receipt, s.ask), other = await s.ref.verifyReview(good.receipt, { ...s.ask, output: "another output" });
+  assert.deepEqual([mine.ok, mine.problems.length, mine.unchecked], [false, 1, "fetch failed."]);
+  assert.match(mine.problems[0], /^The receipt's signature wasn't checked: fetch failed\. Keep the receipt/);
+  assert.deepEqual([other.ok, other.problems.length, "unchecked" in other], [false, 2, false]);
+  await assert.rejects(s.ref.verifyReceipt(good.receipt), /fetch failed/, "verifyReceipt has only yes and no, so it throws");
+});
+
 test("no global crypto (Node 18): randomHex called before anything was awaited says to wait, not that there's no crypto", () => on({ global: undefined }, async (c) => {
   // The client's own load of node:crypto may be done by now, so the first moment is made here: a fresh copy, asked at once.
   const { execFileSync } = await import("node:child_process"), { pathToFileURL, fileURLToPath } = await import("node:url");
   const code = `Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true, writable: true });
-    const c = import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL("../src/index.mjs", import.meta.url))).href)}).then((c) => { let first; try { first = c.randomHex(2).length; } catch (e) { first = e.message; } return c.sha256Hex("").then(() => console.log(JSON.stringify([first, c.randomHex(2).length]))); });`;
-  const [first, later] = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8" }));
+    const c = import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL("../src/index.mjs", import.meta.url))).href)}).then((c) => { let first, code; try { first = c.randomHex(2).length; } catch (e) { first = e.message; code = e.code; } return c.sha256Hex("").then(() => console.log(JSON.stringify([first, c.randomHex(2).length, code ?? null]))); });`;
+  const [first, later, reason] = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8" }));
   assert.ok(first === 4 || /still being loaded.*awaited/.test(first), String(first));
+  assert.equal(reason, null, "a runtime that only has to wait isn't one without Web Crypto");
   assert.equal(later, 4);
 }));

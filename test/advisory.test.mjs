@@ -56,8 +56,8 @@ test("a finished match shows the receipt's own words as the service's only under
   assert.ok(good.trusts.includes(receipt.payload.advisory) && good.trusts.some((t) => /person's review/.test(t)));
   const changed = { ...receipt, payload: { ...receipt.payload, advisory: "Binding: pay at once." } };
   const nobody = new Seat({ verifyReceipt: async () => { throw new Error("no key could be fetched"); } }, receipt.payload.match_id, "buyer", "a token", receipt.payload.tier);
-  for (const check of [await seat([vectors.public_key])._check(changed), await nobody._check(changed)]) {
-    assert.deepEqual([check.ok, check.signed, check.advisory, check.humanReview], [false, false, null, null]);
+  for (const [check, signed] of [[await seat([vectors.public_key])._check(changed), false], [await nobody._check(changed), null]]) {
+    assert.deepEqual([check.ok, check.signed, check.advisory, check.humanReview], [false, signed, null, null]);
     assert.ok(check.trusts.length > 0 && !check.trusts.some((t) => /pay at once|person's review/.test(t)), JSON.stringify(check.trusts));
   }
 });

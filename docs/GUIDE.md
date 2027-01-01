@@ -268,7 +268,9 @@ const ref = new AgentReferee({ fetch: wrapFetchWithPayment(capture.fetch, signer
 const recovered = await ref.recoverPending(store); // [{ match_id, seat }]: continue with seat.play()
 ```
 
-The proof (the signed payment header) is saved *before* the paid request is sent, and deleted once the service gives a definite answer (seat issued, or a refusal that never charged you). If the reply is lost, is a gateway error or is a redirect, it's kept for recovery. Without a store, proofs are kept in memory only, which still covers a dropped connection but not a restart. Any object with `save(key, proof, info)`, `remove(key)` and `list()` works as a store.
+The proof (the signed payment header) is saved *before* the paid request is sent, and deleted once the service gives a definite answer (seat issued, or a refusal that never charged you). If the reply is lost, breaks off halfway, is a gateway error or is a redirect, it's kept for recovery. Without a store, proofs are kept in memory only, which still covers a dropped connection but not a restart. Any object with `save(key, proof, info)`, `remove(key)` and `list()` works as a store, with or without promises; every proof has a key of its own.
+
+If `join` ends with an error, call it again on the same client. It first asks for the seat that you may already have paid for, and pays again only when the service says that no seat was claimed with that payment.
 
 **Keep proofs private.** Until the match ends, anyone holding a proof can use it to take over that seat: recovery issues a new token and the old one stops working. A proof can't claim any other seat or spend more than that seat's fee. `fileProofStore` writes files readable only by your user (on systems that support file permissions), and proofs normally exist for only a few seconds.
 

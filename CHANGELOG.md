@@ -14,13 +14,29 @@
   another message bad. If you call either function yourself, be ready to catch that error.
 - **The `check` on a review or a finished match says so too:** the signature wasn't checked, and why. A match used to
   report a signature that "doesn't match the service's key" also when that key just couldn't be fetched. When nothing
-  was found wrong and the check just couldn't be made, `check.unchecked` holds the reason (`check.ok` is false then).
+  was found wrong and the check just couldn't be made, `check.unchecked` holds the reason (`check.ok` is false then), and
+  a finished match says `check.signed: null`, not false. `verifyReview` does the same when the key can't be fetched.
 - **A receipt can't make itself "unchecked".** A payload nested deeper than 64 levels (the service signs 6 at most) is never
   taken for a signed one: false, on every runtime. It would otherwise stop the check with an error, and a forged receipt
   would read as one that couldn't be checked here.
 - **A paid answer always comes back.** `review()` returns the review with `check.ok` false and the reason, whatever goes
   wrong while checking it. On a runtime with no Web Crypto at all, `review()` and `join()` refuse before anything is
   paid (`code: "no_web_crypto"`).
+- **A paid seat isn't lost with its answer.** A paid `join` whose answer broke off halfway, or came from a gateway's page,
+  used to give a seat without a token, and the payment was lost with it. Now the seat is recovered, as after a dropped
+  connection. If the recovery fails as well, call `join` again: it asks for the seat that the first payment claimed
+  before it pays once more. Before, the second payment took the first one's place, and the seat couldn't be recovered any
+  more. A seat that is recovered while the service still waits for the other side is given back once the match has begun.
+- **An answer that can't be read is an error.** A 2xx that broke off or isn't JSON used to read as an empty answer: a match
+  without a phase, or a review whose signature "doesn't check out". It's a `RefereeError` now, with the HTTP status and
+  `body: { unreadable: true }`.
+- **A bad connection doesn't end a match in play.** A look at the match that gets no answer (no connection, a 5xx, a 429, an
+  answer that broke off) is taken again, for as long as the client waits for the other side.
+- **Any proof store works,** also one whose methods don't return promises: with one of those, the answer of a paid review was
+  lost to a `TypeError`. Every saved proof now has a key of its own, and it's kept until the service itself has
+  answered. After the service's own no to a join, no further payment is signed (a 402 aside).
+- **One signature, one text.** A receipt whose signature was written another way, with a blank in it or other spare bits,
+  reads as not signed. A payload that can't be measured or written out does too, where it used to stop with an error.
 - **Redirects are refused.** The client never follows one: a 3xx answer becomes a `RefereeError` with
   `body: { redirect: true, location }`. Before, `fetch` followed it and took the request's own headers along, so a paid
   request's `X-PAYMENT` proof could have reached another host, and with a 307 or 308 the work under review as well.

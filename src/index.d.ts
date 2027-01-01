@@ -192,8 +192,8 @@ export interface OutcomeCheck {
   problems: string[];
   /** What this receipt asks you to take on the service's word (forfeits, judge verdicts). */
   trusts: string[];
-  /** Set on the check seat.play() returns: whether the receipt's signature verified. ok includes it. */
-  signed?: boolean;
+  /** Set on the check seat.play() returns: whether the receipt's signature verified, null when it couldn't be checked (0.13.2). ok includes it. */
+  signed?: boolean | null;
   /**
    * Why a signature couldn't be checked here, set only when nothing was found wrong (0.13.2). ok is false then, but
    * that says nothing against the receipt: keep it, and check it where the check can run.
@@ -241,11 +241,13 @@ export interface Contradiction {
   ack: StepAck;
 }
 
+/** Where captureFetch keeps payment proofs. Each method may return a promise or not. Every proof has a key of its own. */
 export interface ProofStore {
-  save(key: string, proof: string, info: { url: string; match_id?: string; seat?: string }): Promise<void>;
-  remove(key: string): Promise<void>;
-  list?(): Promise<{ key: string; match_id?: string; seat?: string; proof: string }[]>;
+  save(key: string, proof: string, info: { url: string; match_id?: string; seat?: string }): Promise<void> | void;
+  remove(key: string): Promise<void> | void;
+  list?(): Promise<SavedProof[]> | SavedProof[];
 }
+export interface SavedProof { key: string; match_id?: string; seat?: string; proof: string }
 
 export interface Capture {
   fetch: typeof fetch;
@@ -398,8 +400,13 @@ export function weakKeyReason(publicKey: string): string | null;
 /** Every acknowledgment the receipt contradicts. No secrets needed, so anyone can run it. */
 export function findContradictions(receipt: Receipt | Receipt["payload"], acks: StepAck[]): Contradiction[];
 export function captureFetch(baseFetch?: typeof fetch, opts?: { store?: ProofStore; onPayment?: (url: string, proof: string, info: object) => void | Promise<void> }): Capture;
-export function fileProofStore(dir?: string): Required<ProofStore>;
-export function localStorageProofStore(prefix?: string): Required<ProofStore>;
+export interface OwnProofStore {
+  save(key: string, proof: string, info: { url: string; match_id?: string; seat?: string }): Promise<void>;
+  remove(key: string): Promise<void>;
+  list(): Promise<SavedProof[]>;
+}
+export function fileProofStore(dir?: string): OwnProofStore;
+export function localStorageProofStore(prefix?: string): OwnProofStore;
 export function sha256Hex(text: string): Promise<string>;
 export function randomHex(bytes?: number): string;
 export function canonicalJson(v: unknown): string;
