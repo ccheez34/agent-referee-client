@@ -70,8 +70,8 @@ test("no global crypto (Node 18): a paid review comes back, and checked", () => 
 }));
 
 test("no global crypto (Node 18): a paid seat plays, and its commitment holds what it reveals", () => on({ global: undefined }, async (c) => {
-  const calls = [];
-  const seat = new c.Seat({ status: async () => ({ round: 1 }), waitFor: async () => ({ phase: "done" }), _call: async (m, path, body) => (calls.push(body), {}) }, "m", "alpha", "tok", "rps");
+  const calls = [], phases = [{ phase: "commit", round: 1 }, { phase: "reveal", round: 1 }, { phase: "done" }];
+  const seat = new c.Seat({ timeoutMs: 1000, waitFor: async () => phases.shift(), _call: async (m, path, body) => (calls.push(body), {}) }, "m", "alpha", "tok", "rps");
   await seat.play();
   const [commit, reveal] = calls;
   assert.ok(["rock", "paper", "scissors"].includes(reveal.value), reveal.value);

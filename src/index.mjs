@@ -107,6 +107,10 @@ export function captureFetch(baseFetch = globalThis.fetch.bind(globalThis), opts
   };
 }
 
+// The service's own no (a 4xx, but for a 429) or a redirect: asking once more doesn't change it. Anything else (no connection,
+// a 5xx, a 429, an answer that broke off) leaves open what became of the request.
+const isNo = (e) => e instanceof RefereeError && (e.body?.redirect === true || (e.status >= 400 && e.status < 500 && e.status !== 429));
+
 /** Takes a proof out of a store. A store that fails here, or that returns no promise, never costs the answer paid for. */
 async function forget(store, key) {
   try { await store.remove?.(key); } catch {}
@@ -254,17 +258,13 @@ export class AgentReferee {
         continue;
       }
       try {
-        const r = await this.recover(e.match_id, e.proof);
-        if (r.seat_token) {
+        const r = await this._recoverAny(e.match_id, [e.proof]); // null: that payment has no seat, so it never settled
+        if (r?.seat_token) {
           const st = r.match ?? (await this.status(e.match_id));
           recovered.push({ match_id: e.match_id, seat: new Seat(this, e.match_id, r.seat, r.seat_token, st.tier) });
         }
-        await forget(store, e.key); // recovered, or the match is already over: proof no longer needed
-      } catch (err) {
-        // 404: that payment never claimed a seat (it never settled), so there's nothing to recover.
-        if (err instanceof RefereeError && (err.status === 404 || err.status === 400)) await forget(store, e.key);
-        // Anything else (network trouble): keep the proof and try again next time.
-      }
+        await forget(store, e.key); // recovered, without a seat, or the match is already over: the proof is no longer needed
+      } catch {} // it can't be known now (network trouble): keep the proof and try again next time
     }
     return recovered;
   }
@@ -498,15 +498,14 @@ export class AgentReferee {
   }
 
   /**
-   * One look at a match in play: { st } its status, or { e } why no answer came. No connection, a 5xx, a 429 or an answer
-   * that broke off says nothing about the match, so it must not end one that was paid for (0.13.2). The service's own no
-   * (any other 4xx) and a redirect are thrown.
+   * One look at a match in play: { st } its status, or { e } why no answer came. That says nothing about the match, so it
+   * must not end one that was paid for (0.13.2). A no is thrown.
    */
   async _look(matchId) {
     try {
       return { st: await this.status(matchId) };
     } catch (e) {
-      if (e instanceof RefereeError && (e.body?.redirect === true || (e.status >= 400 && e.status < 500 && e.status !== 429))) throw e;
+      if (isNo(e)) throw e;
       return { e };
     }
   }
@@ -813,16 +812,34 @@ export class Seat {
     const round = start.round;
     const commitment = await sha256Hex(`${v}:${nonce}`);
     this.mine.push({ round, value: v, nonce, commitment });
-    const c = await this.client._call("POST", `/matches/${this.matchId}/commit`, {
-      seat: this.seat,
-      seat_token: this.token,
-      commitment,
-    }, { ackOnly: true });
-    await this._addAck(c.ack);
-    await this.client.waitFor(this.matchId, (st) => st.phase !== "commit" || st.round !== round);
-    const rv = await this.client._call("POST", `/matches/${this.matchId}/reveal`, { seat: this.seat, seat_token: this.token, value: v, nonce }, { ackOnly: true });
-    await this._addAck(rv.ack);
+    await this._step("commit", { commitment }, round);
+    const st = await this.client.waitFor(this.matchId, (st) => st.phase !== "commit" || st.round !== round);
+    if (st.phase !== "reveal") return st; // decided without a reveal: the other side never committed
+    await this._step("reveal", { value: v, nonce }, round);
     return this.client.waitFor(this.matchId, (st) => st.phase !== "reveal" || st.round !== round);
+  }
+
+  /**
+   * One step of a match, sent until the service has it or says no (0.13.2). Without an answer nobody knows whether the step
+   * arrived, and one that never does is a forfeit. So the match is asked whether it still waits for this seat, and only
+   * then is the step sent again. One that arrives twice changes nothing: the service keeps the first. The signed
+   * acknowledgment is lost with its answer.
+   */
+  async _step(action, extra, round) {
+    const deadline = Date.now() + this.client.timeoutMs;
+    for (let again = false; ; again = true) {
+      let r = null;
+      try {
+        r = await this.client._call("POST", `/matches/${this.matchId}/${action}`, { seat: this.seat, seat_token: this.token, ...extra }, { ackOnly: true });
+      } catch (e) {
+        if (again && e?.status === 409) return; // the try without an answer did arrive, or the time for this step is over
+        if (isNo(e) || Date.now() > deadline) throw e;
+      }
+      if (r) return this._addAck(r.ack);
+      const st = await this.client.waitFor(this.matchId, () => true);
+      if (st.phase !== action || st.round !== round || !(st.waiting_on?.includes(this.seat) ?? true)) return;
+      await sleep(this.client.pollMs);
+    }
   }
 
   /**
@@ -858,14 +875,13 @@ export class Seat {
       const texts = Array.isArray(position) ? position.map((x) => (typeof x === "string" ? x : x?.text)) : null;
       if (!texts || texts.length !== n || !texts.every((t) => typeof t === "string" && t.trim()))
         throw new RefereeError(`${this.tier} takes your side as exactly ${n} pieces: an array of strings (or of { text }). Nothing was sent.`, 400, {});
-      body = { seat: this.seat, seat_token: this.token, pieces: texts.map((text) => ({ text })) };
+      body = { pieces: texts.map((text) => ({ text })) };
       this.pieces = texts; // kept so this seat's check confirms the receipt holds exactly these pieces
     } else {
       if (typeof position !== "string") throw new RefereeError(`${this.tier} takes your side as one position (a string). Nothing was sent.`, 400, {});
-      body = { seat: this.seat, seat_token: this.token, position };
+      body = { position };
     }
-    const r = await this.client._call("POST", `/matches/${this.matchId}/submit`, body, { ackOnly: true });
-    await this._addAck(r.ack);
+    await this._step("submit", body);
     let st = await this.client.waitFor(this.matchId, (st) => st.phase === "done");
     for (let left = opts.judgeRetries ?? 2; st.phase === "error" && left > 0; left--) {
       await sleep(opts.retryDelayMs ?? 5000);
@@ -882,7 +898,7 @@ export class Seat {
     try {
       await this.client._call("POST", `/matches/${this.matchId}/retry-judge`, { seat: this.seat, seat_token: this.token }, { ackOnly: true });
     } catch (e) {
-      if (!(e instanceof RefereeError && e.status === 409)) throw e; // 409: already retrying or done
+      if (isNo(e) && e.status !== 409) throw e; // 409: already retrying or done. No answer: the match says where it stands
     }
     return this._finishJudged(await this.client.waitFor(this.matchId, (st) => st.phase === "done"));
   }
@@ -909,7 +925,7 @@ export class Seat {
     while (!next) {
       if (Date.now() > deadline) throw new RefereeError("The other side didn't ask for a rematch in time. Nothing was charged.", 0, r);
       await sleep(this.client.pollMs);
-      next = (await this.client.status(this.matchId)).rematch?.next_match_id;
+      next = (await this.client._look(this.matchId)).st?.rematch?.next_match_id;
     }
     if (this.requested) this.client._requested.set(next, this.requested);
     return this.client.join(next, this.seat, opts);

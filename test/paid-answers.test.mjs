@@ -162,6 +162,22 @@ test("recoverPending: a store with and without promises, and two proofs for one 
   }
 });
 
+test("recoverPending right after a crash: a seat that the service still holds open is given back once the match has begun, or not at all", async () => {
+  const waiting = { ...MATCH, seats: [{ seat: "alpha", joined: true }, { seat: "beta", joined: false }] };
+  const open = () => json({ seat: "alpha", seat_token: "early", match: waiting });
+  const proof = () => memory({}), held = async (s) => { await s.save("k", "p1"); return s; };
+  // the other side comes
+  let s = setup({ recover: inTurn([open, () => TOKEN("later")]), status: inTurn([() => json(waiting), () => json({ ...MATCH, phase: "commit" })]), store: await held(proof()) });
+  assert.deepEqual((await s.ref.recoverPending(s.store)).map((x) => x.seat.token), ["later"]);
+  assert.deepEqual([s.log, kept(s)], [["recover p1", "recover p1"], []]);
+  // it doesn't: the seat was released, and nothing was charged
+  s = setup({ recover: inTurn([open, NONE]), status: inTurn([() => json(waiting), () => json(MATCH)]), store: await held(proof()) });
+  assert.deepEqual([await s.ref.recoverPending(s.store), kept(s)], [[], []]);
+  // that can't be known now: the proof stays
+  s = setup({ recover: inTurn([open, dropped]), status: inTurn([() => json(waiting), () => json({ ...MATCH, phase: "commit" })]), store: await held(proof()) });
+  assert.deepEqual([await s.ref.recoverPending(s.store), kept(s)], [[], ["p1"]]);
+});
+
 test("which answers let a saved proof go: a whole 2xx and a 4xx of the service itself, nothing else", async () => {
   const noCopy = (o) => { const r = json(o); r.clone = undefined; return r; }, spent = (o) => { const r = json(o); r.clone = () => { throw new TypeError("used"); }; return r; };
   for (const [what, answer, goes] of [["200", () => json({}), true], ["201", () => json({}, 201), true], ["404", () => json({}, 404), true], ["4xx that breaks off", () => cut({ error: "no such match" }, 404), true], ["200 that breaks off", () => cut({ seat: 1 }), false], ["a page", () => html(), false], ["500", () => json({}, 500), false], ["302", () => new Response(null, { status: 302 }), false],

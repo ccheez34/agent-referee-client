@@ -26,12 +26,17 @@
   used to give a seat without a token, and the payment was lost with it. Now the seat is recovered, as after a dropped
   connection. If the recovery fails as well, call `join` again: it asks for the seat that the first payment claimed
   before it pays once more. Before, the second payment took the first one's place, and the seat couldn't be recovered any
-  more. A seat that is recovered while the service still waits for the other side is given back once the match has begun.
+  more. A seat that is recovered while the service still waits for the other side is given back once the match has begun,
+  by `join` and by `recoverPending`.
 - **An answer that can't be read is an error.** A 2xx that broke off or isn't JSON used to read as an empty answer: a match
   without a phase, or a review whose signature "doesn't check out". It's a `RefereeError` now, with the HTTP status and
   `body: { unreadable: true }`.
 - **A bad connection doesn't end a match in play.** A look at the match that gets no answer (no connection, a 5xx, a 429, an
-  answer that broke off) is taken again, for as long as the client waits for the other side.
+  answer that broke off) is taken again, for as long as the client waits for the other side. A step (commit, reveal, submit)
+  that gets none is sent again, if the match still waits for this seat. One lost step used to end `play()` with an error, and
+  the seat then forfeited the match.
+- **A match that the other side walks away from gives its result.** If the other side never commits, the service decides the
+  match by forfeit. `play()` ended with an error then ("Not accepting reveals"); now the winner gets the result and its receipt.
 - **Any proof store works,** also one whose methods don't return promises: with one of those, the answer of a paid review was
   lost to a `TypeError`. Every saved proof now has a key of its own, and it's kept until the service itself has
   answered. After the service's own no to a join, no further payment is signed (a 402 aside).

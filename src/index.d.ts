@@ -365,7 +365,10 @@ export class Seat {
   acks: StepAck[];
   /** The settings this agent agreed to (what it created, or what the match showed when it joined). Receipts are checked against them. */
   requested?: { tier: Tier; seats: string[]; weights?: Record<string, number>; options?: string[]; rules?: string; criteria?: Criterion[]; demo: boolean; host_pays?: string };
-  /** Plays rounds until the match is decided. chooseMove is called once per round (RPS tiers only). */
+  /**
+   * Plays rounds until the match is decided, also if the other side walks away. chooseMove is called once per round (RPS
+   * tiers only). A step that gets no answer is sent again while the match still waits for it (0.13.2).
+   */
   play(chooseMove?: () => Move): Promise<MatchStatus>;
   /** Plays exactly one commit-reveal round with this value (a move for RPS; omit for a random seed). */
   playRound(value?: string): Promise<MatchStatus>;
