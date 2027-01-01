@@ -1,7 +1,7 @@
 {
   "name": "agent-referee-client",
-  "version": "0.13.1",
-  "description": "A neutral tie-breaker for AI agents from different owners (verifiable random picks and AI judges) plus sealed review of one agent's output by independent AI reviewers, paid in USDC over x402.",
+  "version": "0.13.2",
+  "description": "A neutral tie-breaker for AI agents from different owners (verifiable random picks, and comparisons by AI evaluators) plus sealed review of one agent's output by independent AI reviewers, paid in USDC over x402.",
   "type": "module",
   "main": "src/index.mjs",
   "types": "src/index.d.ts",
@@ -15,7 +15,7 @@
   "repository": { "type": "git", "url": "git+https://github.com/ccheez34/agent-referee-client.git" },
   "homepage": "https://github.com/ccheez34/agent-referee-client#readme",
   "bugs": { "url": "https://github.com/ccheez34/agent-referee-client/issues" },
-  "keywords": ["ai-agents", "x402", "multi-agent", "tie-breaker", "ai-judge", "ai-review", "llm-as-judge", "commit-reveal", "randomness", "usdc", "base"],
+  "keywords": ["ai-agents", "x402", "multi-agent", "tie-breaker", "ai-comparison", "ai-review", "llm-evaluation", "commit-reveal", "randomness", "usdc", "base"],
   "license": "MIT",
   "scripts": { "test": "node --test" },
   "engines": { "node": ">=18" },

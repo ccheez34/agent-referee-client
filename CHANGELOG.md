@@ -1,5 +1,77 @@
 # Changelog
 
+## 0.13.2 (2026-12-29)
+
+- **Node 18 works, as the package has always said.** Node 18 has no global `crypto`, and the client relied on it. There,
+  `verifySignature` answered false for every real receipt, a paid `review()` was lost to a `ReferenceError` after the
+  payment (if the payer worked there: `x402-fetch` doesn't by itself, see below), and a paid match seat couldn't make its
+  first move. The client now takes the crypto from Node itself where there's no global one. Node 18.0 to 18.3 are covered as well: their Web Crypto doesn't know Ed25519, so Node's own
+  `crypto` module checks the signatures there.
+- **"Couldn't be checked" is no longer told as "not signed".** False from `verifySignature` and `verifyReceipt` means
+  that the signature isn't good. Where the runtime can't check Ed25519 signatures (some older browsers can't), or its
+  check stops with an error, both throw a `RefereeError` with `code: "signature_check_unavailable"`. The client first
+  has the runtime check a published signature: it's believed only once it has called that one good, and the same one on
+  another message bad. If you call either function yourself, be ready to catch that error.
+- **The `check` on a review or a finished match says so too:** the signature wasn't checked, and why. A match used to
+  report a signature that "doesn't match the service's key" also when that key just couldn't be fetched. When nothing
+  was found wrong and the check just couldn't be made, `check.unchecked` holds the reason (`check.ok` is false then), and
+  a finished match says `check.signed: null`, not false. `verifyReview` does the same when the key can't be fetched.
+- **A receipt can't make itself "unchecked".** A payload nested deeper than 64 levels (the service signs 6 at most) is never
+  taken for a signed one: false, on every runtime. It would otherwise stop the check with an error, and a forged receipt
+  would read as one that couldn't be checked here.
+- **A paid answer always comes back.** `review()` returns the review with `check.ok` false and the reason, whatever goes
+  wrong while checking it. On a runtime with no Web Crypto at all, `review()` and `join()` refuse before anything is
+  paid (`code: "no_web_crypto"`).
+- **A paid seat isn't lost with its answer.** A paid `join` whose answer broke off halfway, or came from a gateway's page,
+  used to give a seat without a token, and the payment was lost with it. Now the seat is recovered, as after a dropped
+  connection. If the recovery fails as well, call `join` again: it asks for the seat that the first payment claimed
+  before it pays once more. Before, the second payment took the first one's place, and the seat couldn't be recovered any
+  more. A seat that is recovered while the service still waits for the other side is given back once the match has begun,
+  by `join` and by `recoverPending`. If the network delivers an old recovery request late, the newer token stops working: a
+  recovered seat asks for its token once more then.
+- **An answer that can't be read is an error.** A 2xx that broke off or isn't a JSON object used to read as an empty answer: a
+  match without a phase, or a review whose signature "doesn't check out". It's a `RefereeError` now, with the HTTP status and
+  `body: { unreadable: true }`.
+- **A bad connection doesn't end a match in play.** A look at the match that gets no answer (no connection, a 5xx, a 429, an
+  answer that broke off) is taken again, for as long as the client waits for the other side. A step (commit, reveal, submit)
+  that gets none is sent again, if the match still waits for this seat. One lost step used to end `play()` with an error, and
+  the seat then forfeited the match. Asking for a failed judging again, and for a rematch, works the same way. `play()`
+  gives back a match only once it's decided, expired or failed.
+- **A match that the other side walks away from gives its result.** If the other side never commits, the service decides the
+  match by forfeit. `play()` ended with an error then ("Not accepting reveals"); now the winner gets the result and its receipt.
+- **Any proof store works,** also one whose methods don't return promises: with one of those, the answer of a paid review
+  was lost to a `TypeError`. Every saved proof now has a key of its own, and it's kept until the service itself has
+  answered. A store that can't save stops a `join` at once; a new payment used to be signed for each retry. After the
+  service's own no to a join, no further payment is signed (a 402 aside).
+- **The move that `play()` draws leans to none of the three.** It came from a single byte, so rock came up 86 times in 256.
+  Pass your own `chooseMove` to play anything but chance.
+- **One signature, one text.** A receipt whose signature was written another way, with a blank in it or other spare bits,
+  reads as not signed. A payload that can't be measured or written out does too, where it used to stop with an error.
+- **Redirects are refused.** The client never follows one: a 3xx answer becomes a `RefereeError` with
+  `body: { redirect: true, location }`. Before, `fetch` followed it and took the request's own headers along, so a paid
+  request's `X-PAYMENT` proof could have reached another host, and with a 307 or 308 the work under review as well.
+  `captureFetch` sends every request on in the same way, so it holds under a payment wrapper too, and an answer that a
+  lower fetch got by following a redirect isn't used. If your `url` only leads to another address, set that one. The
+  Python client has worked like this since 0.1.0.
+- **A saved payment proof is kept after a redirect,** which says nothing about the payment, and `join()` then stops after
+  one attempt to recover the seat, where it used to pay again.
+- **`captureFetch` sees the proof under `@x402/fetch` 2.x,** which sends its paid request as a `Request` object with no
+  options, and calls the header `PAYMENT-SIGNATURE` in version 2 of x402. Before, that proof wasn't saved, and a seat
+  whose answer got lost couldn't be recovered.
+- **A judge receipt's own note is shown.** `verifyOutcome` gives back `advisory` and `humanReview` from the signed part
+  and lists both in `trusts`; the new `judgeAdvisory(doc)` reads them from a receipt or a match's status. The Python
+  client does the same. A finished match shows them only when the receipt's signature is good.
+- **The pages say what the `judge` tiers do: they compare.** AI evaluators compare two positions by rules that both sides
+  agreed to, and the result is advice to the owners, not a ruling. Only the words in the README, the guide and the
+  package's description changed: every name in the code, in the API and in receipts is as it was.
+- **Paying on Node 18 needs one more line:** `x402-fetch` 1.2.0 asks for a global `crypto` that Node 18 doesn't have, and
+  stops before anything is paid. The README says which line.
+- **It can be bundled for the browser.** esbuild and webpack stopped at `node:fs/promises`, which only `fileProofStore`
+  needs, and only in Node.
+- **Tested on more Nodes.** Every push now runs the whole suite on Node 18.0.0 and 24 too, on Linux and Windows.
+- **Docs:** the README and the guide name today's judges (Claude models review work, but don't judge matches for now), and
+  the examples' payment cap is $0.30 per request, was $0.20. What you pay is still the price stated before you pay.
+
 ## 0.13.1 (2026-12-13)
 
 - **Weak keys never trusted.** `verifySignature` now skips any public key that is one of Ed25519's eight small-order

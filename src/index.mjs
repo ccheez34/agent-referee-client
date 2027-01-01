@@ -5,6 +5,10 @@ export const DEFAULT_URL = "https://agent-referee.fairplayclub.workers.dev";
 /** Every address the official service answers on. An invite from any of them works with any of them. */
 export const OFFICIAL_URLS = [DEFAULT_URL, "https://agentreferee.ai"];
 
+// Node's own modules, loaded only where something needs one. The name is put together here so that a bundler for the
+// browser, where nothing needs them, doesn't stop because it can't find them (0.13.2).
+const fromNode = (name) => import(/* webpackIgnore: true */ /* @vite-ignore */ `node:${name}`);
+
 const JOIN_PATH = {
   rps: "/join/rps",
   "rps-bo3": "/join/rps-bo3",
@@ -48,38 +52,73 @@ export class RefereeError extends Error {
  *   const ref = new AgentReferee({ fetch: wrapFetchWithPayment(capture.fetch, signer), capture });
  * The proof is kept in memory and saved to the store BEFORE the paid request is sent, so it survives a
  * dropped connection; with a store it also survives a restart. It's removed once the service gives a definite answer.
- * A store is any object with save(key, proof, { match_id, seat }) and remove(key).
+ * A store is any object with save(key, proof, { match_id, seat }) and remove(key), each with or without a promise. Every
+ * proof has a key of its own, so a later payment for the same seat never takes an earlier one's place (0.13.2).
  */
 export function captureFetch(baseFetch = globalThis.fetch.bind(globalThis), opts = {}) {
   const payments = new Map();
   // One proof per (url, request body): the same /join path is used for every match, so the body
   // (match_id + seat) is what tells concurrent joins apart.
   const keyOf = (url, body) => `${url}|${typeof body === "string" ? body : ""}`;
+  // Did the service itself answer for certain? A 4xx: the payment never settled. A 2xx that arrived whole: the caller has
+  // what it paid for. Anything else says nothing about the payment: a 5xx can come from a gateway after the seat was
+  // claimed, a redirect or an answer from behind one comes from elsewhere, and a 2xx can break off halfway.
+  const definite = async (res) => {
+    if (res.redirected) return false;
+    if (res.status >= 400 && res.status < 500) return true;
+    if (!res.ok) return false;
+    let copy;
+    try { copy = res.clone(); } catch { return true; } // a fetch of one's own, whose answers can't be read twice
+    return copy.json().then(() => true, () => false);
+  };
   return {
     fetch: async (input, init = {}) => {
-      const headers = new Headers(init.headers || {});
-      const p = headers.get("X-PAYMENT");
-      const url = typeof input === "string" ? input : input.url;
-      const key = keyOf(url, init.body);
+      // A payment wrapper may pass a Request object and no options (@x402/fetch 2.x sends its paid retry as
+      // fetch(request)), so read the headers and the body from the Request too. The body is read from a clone; the
+      // request itself is sent untouched.
+      const isRequest = typeof Request !== "undefined" && input instanceof Request;
+      const headers = new Headers(isRequest ? input.headers : undefined);
+      for (const [k, v] of new Headers(init.headers || {})) headers.set(k, v);
+      // x402 version 1 sends X-PAYMENT; version 2 sends PAYMENT-SIGNATURE. Either is the proof.
+      const p = headers.get("X-PAYMENT") ?? headers.get("PAYMENT-SIGNATURE");
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      let body = init.body;
+      if (body === undefined && isRequest && input.body) body = await input.clone().text().catch(() => undefined);
+      const key = keyOf(url, body);
+      // A key of its own for each proof; the proof itself is that key where the runtime has nothing to hash it with.
+      const savedAs = p && opts.store ? `${key}|${await sha256Hex(p).then((h) => h.slice(0, 16), () => p)}` : "";
       let info = { url };
       try {
-        const b = JSON.parse(init.body);
+        const b = JSON.parse(body);
         info = { url, match_id: b.match_id, seat: b.seat };
       } catch {}
       if (p) {
-        payments.set(key, p);
-        if (opts.store) await opts.store.save(key, p, info); // persist first, then send
+        if (opts.store) await opts.store.save(savedAs, p, info); // persist first, then send
         if (opts.onPayment) await opts.onPayment(url, p, info);
+        payments.set(key, p); // if one of those two failed, nothing is sent, and there's nothing to ask about
       }
-      const res = await baseFetch(input, init); // if this throws (no reply), the proof stays saved for recovery
-      // A definite answer from the service (2xx: seat issued; 4xx: payment never settled) means the proof
-      // is no longer needed. 5xx can come from a gateway after the seat was already claimed, so keep it.
-      if (p && res.status < 500 && opts.store?.remove) await opts.store.remove(key).catch(() => {});
+      // Never follow a redirect, even under a payment wrapper that rebuilds the request options for its paid request.
+      // If this throws (no reply), the proof stays saved for recovery.
+      const res = await baseFetch(input, { ...init, redirect: init.redirect === "error" ? "error" : "manual" });
+      if (p && opts.store && (await definite(res))) await forget(opts.store, savedAs); // the proof is no longer needed
       return res;
     },
     /** The proof sent with a request to `url` with this exact JSON body string. */
     lastPayment: (url, body) => payments.get(keyOf(url, body)),
   };
+}
+
+// The service's own no (a 4xx, but for a 429) or a redirect: asking once more doesn't change it. Anything else (no connection,
+// a 5xx, a 429, an answer that broke off) leaves open what became of the request.
+const isNo = (e) => e instanceof RefereeError && (e.body?.redirect === true || (e.status >= 400 && e.status < 500 && e.status !== 429));
+
+// The payment that a recovered seat was recovered with. Kept here and not on the seat, so that a seat that gets logged
+// doesn't show it.
+const recoveredWith = new WeakMap();
+
+/** Takes a proof out of a store. A store that fails here, or that returns no promise, never costs the answer paid for. */
+async function forget(store, key) {
+  try { await store.remove?.(key); } catch {}
 }
 
 /**
@@ -88,7 +127,7 @@ export function captureFetch(baseFetch = globalThis.fetch.bind(globalThis), opts
  */
 export function fileProofStore(dir = ".agent-referee-proofs") {
   const fileFor = async (key) => `${dir}/${(await sha256Hex(key)).slice(0, 32)}.json`;
-  const fs = () => import("node:fs/promises");
+  const fs = () => fromNode("fs/promises");
   return {
     async save(key, proof, info = {}) {
       const f = await fs();
@@ -139,16 +178,40 @@ export function localStorageProofStore(prefix = "agent-referee-proof:") {
   };
 }
 
+// Where the platform's crypto comes from (0.13.2). Node 18 has Web Crypto but no global `crypto`, so there it's loaded
+// from Node itself, inside the functions that need it: an await at the top of this file would stop require() from
+// loading it on newer Nodes.
+let nodeCrypto = null;
+const loadNodeCrypto = async () => (nodeCrypto ??= await fromNode("crypto"));
+let loadingForRandomHex = !globalThis.crypto; // randomHex can't wait for it, so it's loaded at once
+if (loadingForRandomHex) loadNodeCrypto().catch(() => {}).then(() => { loadingForRandomHex = false; });
+
+/** An error that says this runtime can't do something, never that a receipt is bad. `code` tells them apart. */
+const cantHere = (code, message) => Object.assign(new RefereeError(message, 0, {}), { code });
+/** What an error says, as a sentence of its own. */
+const said = (e) => String(e?.message || e).replace(/([^.!?])$/, "$1.");
+const noWebCrypto = () => cantHere("no_web_crypto", "This runtime has no Web Crypto, so hashes and signatures can't be made or checked here. It needs Node 18 or newer, or a web page served over https.");
+
+/** This runtime's Web Crypto. Throws a RefereeError with code "no_web_crypto" where there is none. */
+async function webCrypto() {
+  if (globalThis.crypto?.subtle) return globalThis.crypto;
+  const c = (await loadNodeCrypto().catch(() => null))?.webcrypto;
+  if (!c?.subtle) throw noWebCrypto();
+  return c;
+}
+
 /** sha256 hex of a string, using Web Crypto. */
 export async function sha256Hex(text) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  const buf = await (await webCrypto()).subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Cryptographically random hex string (default 32 hex chars). */
 export function randomHex(bytes = 16) {
+  const c = globalThis.crypto ?? nodeCrypto?.webcrypto;
+  if (!c?.getRandomValues) throw loadingForRandomHex ? new RefereeError("Node 18's crypto is still being loaded: randomHex works there once anything of this client has been awaited, for example sha256Hex(\"\").", 0, {}) : noWebCrypto();
   const b = new Uint8Array(bytes);
-  crypto.getRandomValues(b);
+  c.getRandomValues(b);
   return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
@@ -184,6 +247,7 @@ export class AgentReferee {
     this.onAck = opts.onAck; // called with each signed step acknowledgment as it arrives: persist it
     this.demo = !!opts.demo; // free demo matches: no wallet needed, receipts marked demo
     this._requested = new Map(); // match_id -> the settings this agent asked for
+    this._unsettled = new Map(); // match and seat -> the payment proofs of its joins that never got a definite answer
   }
 
   /**
@@ -195,41 +259,99 @@ export class AgentReferee {
     const recovered = [];
     for (const e of (await store.list?.()) ?? []) {
       if (!e?.match_id || !e?.proof) {
-        if (e?.key) await store.remove(e.key).catch(() => {});
+        if (e?.key) await forget(store, e.key);
         continue;
       }
       try {
-        const r = await this.recover(e.match_id, e.proof);
-        if (r.seat_token) {
+        const r = await this._recoverAny(e.match_id, [e.proof]); // null: that payment has no seat, so it never settled
+        if (r?.seat_token) {
           const st = r.match ?? (await this.status(e.match_id));
-          recovered.push({ match_id: e.match_id, seat: new Seat(this, e.match_id, r.seat, r.seat_token, st.tier) });
+          const seat = new Seat(this, e.match_id, r.seat, r.seat_token, st.tier);
+          recoveredWith.set(seat, e.proof);
+          recovered.push({ match_id: e.match_id, seat });
         }
-        await store.remove(e.key); // recovered, or the match is already over: proof no longer needed
-      } catch (err) {
-        // 404: that payment never claimed a seat (it never settled), so there's nothing to recover.
-        if (err instanceof RefereeError && (err.status === 404 || err.status === 400)) await store.remove(e.key).catch(() => {});
-        // Anything else (network trouble): keep the proof and try again next time.
-      }
+        await forget(store, e.key); // recovered, without a seat, or the match is already over: the proof is no longer needed
+      } catch {} // it can't be known now (network trouble): keep the proof and try again next time
     }
     return recovered;
   }
 
   /**
-   * Re-issue a seat you paid for but never received a token for. `payment` is the exact X-PAYMENT
-   * header value from the paid join. No new charge. Returns { seat, seat_token, match }.
+   * Re-issue a seat you paid for but never received a token for. `payment` is the exact payment header value from
+   * the paid join (X-PAYMENT, or PAYMENT-SIGNATURE under x402 version 2). No new charge. Returns { seat, seat_token, match }.
    */
   recover(matchId, payment) {
     return this._call("POST", `/matches/${matchId}/recover`, { payment });
   }
 
-  async _call(method, path, body) {
+  /**
+   * Asks for the seat that one of these payments claimed: the service's answer, and the payment. Null if none of them has
+   * one; throws if that can't be known now.
+   */
+  async _recoverAny(matchId, payments) {
+    let unsure = null;
+    for (const payment of payments) {
+      try {
+        let r = await this.recover(matchId, payment);
+        if (r.match?.phase === "joining") {
+          // The paid join itself still waits there for the other side. If that ends without them, the seat is released
+          // and nothing was charged: so wait for the end, and ask once more.
+          await this.waitFor(matchId, (st) => st.phase !== "joining" || !(st.seats ?? []).some((x) => x.seat === r.seat && x.joined));
+          r = await this.recover(matchId, payment);
+        }
+        return { ...r, payment };
+      } catch (e) {
+        // 404: no seat was claimed with that payment (400: it never had the form of one), so it hasn't settled.
+        if (!(e instanceof RefereeError && (e.status === 404 || e.status === 400))) unsure ??= { e };
+      }
+    }
+    if (unsure) throw unsure.e;
+    return null;
+  }
+
+  async _call(method, path, body, { ackOnly = false } = {}) {
     const res = await this.fetch(this.url + path, {
       method,
       headers: { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
+      // Never follow a redirect: fetch would resend custom headers, X-PAYMENT included, to wherever it points.
+      // A payment wrapper must pass these options on to its paid request for this to cover that request too.
+      redirect: "manual",
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new RefereeError(data.error || `HTTP ${res.status}`, res.status, data);
+    if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
+      // Browsers hide the status and the target of a redirect (status 0, no headers).
+      const location = res.headers?.get?.("location") ? String(res.headers.get("location")).slice(0, 200) : null;
+      throw new RefereeError(
+        `${this.url} answered with a redirect (${res.status ? `HTTP ${res.status}` : "status hidden by the browser"}` +
+          `${location ? ` to ${location}` : ""}). The client never follows redirects, so nothing was sent to another ` +
+          "address; a paid request's proof went only to the client's url. Check the client's url.",
+        res.status,
+        { redirect: true, location },
+      );
+    }
+    if (res.redirected) {
+      // The fetch passed in followed a redirect itself, so this answer came from another address. Don't use it.
+      throw new RefereeError(
+        `A redirect was followed below the client, to ${String(res.url).slice(0, 200)}, so this answer isn't used. ` +
+          "Make sure the fetch you passed in (or its payment wrapper) keeps the request's options, or put captureFetch under it.",
+        res.status,
+        { redirect: true, location: String(res.url).slice(0, 200) },
+      );
+    }
+    let broken = null; // { why }
+    const data = await res.json().catch((e) => ((broken = { why: said(e) }), {}));
+    if (!res.ok) throw new RefereeError(data?.error || `HTTP ${res.status}`, res.status, data ?? {});
+    // A 2xx that broke off on the way, or isn't JSON, is no answer: never a seat without a token, a match without a phase
+    // or a review without votes (0.13.2). After a step the service has taken it, and only its acknowledgment is lost.
+    if (broken || data === null || typeof data !== "object" || Array.isArray(data)) {
+      if (ackOnly) return {};
+      throw new RefereeError(
+        `The service answered HTTP ${res.status}, but its answer can't be used: ${broken?.why ?? "it isn't a JSON object."} ` +
+          "If this request was paid for, the payment may have gone through.",
+        res.status,
+        { unreadable: true },
+      );
+    }
     return data;
   }
 
@@ -270,10 +392,12 @@ export class AgentReferee {
    * Pass { privateRecord: true } to hide your wallet's record from lookups (false to show it again).
    * If a paid join fails after the payment went through (e.g. the connection dropped), the client
    * automatically recovers the seat using the payment proof, as long as the client was created with
-   * a `capture` from captureFetch().
+   * a `capture` from captureFetch(). If that fails too, call join again: it asks about the earlier payment before it
+   * pays once more (0.13.2).
    * @returns {Promise<Seat>}
    */
   async join(matchId, seat, opts = {}) {
+    await webCrypto(); // every move needs it: a runtime without it says so before a seat is paid for
     const st = await this.status(matchId);
     const host = st.host_pays !== undefined && st.host_pays === seat;
     if (st.host_pays !== undefined && !host)
@@ -283,17 +407,25 @@ export class AgentReferee {
     if (st.demo) path = "/demo" + path; // free demo match: same protocol, no payment
     const body = { match_id: matchId, seat };
     if (typeof opts.privateRecord === "boolean") body.private_record = opts.privateRecord;
-    let r;
     // The host of an invite match waits for the guest to open the link: keep retrying for inviteWaitMs (default 5 min).
     // Every wait that ends without the guest is a released seat and no charge.
     let retries = opts.joinRetries ?? (host ? Math.ceil((opts.inviteWaitMs ?? 5 * 60_000) / 15_000) : this.joinRetries);
-    for (;;) {
+    // Payments for this seat that may have gone through without an answer, from this call and from an earlier one that had
+    // to give up. The service can still be at work on such a join, so "no seat for that payment" can turn into the seat
+    // a moment later: they stay on this list, and are asked about again whenever an attempt fails.
+    const own = `${matchId}|${seat}`, unsettled = this._unsettled.get(own) ?? new Set();
+    let r = unsettled.size ? await this._recoverAny(matchId, unsettled) : null;
+    const lastSent = () => this.capture?.lastPayment(this.url + path, JSON.stringify(body));
+    while (!r) {
+      const before = lastSent();
       try {
-        r = await this._call("POST", path, body);
-        break;
+        const answer = await this._call("POST", path, body);
+        if (!answer.seat_token) throw new RefereeError("The service's answer to this join has no seat token in it.", 200, answer);
+        r = answer;
       } catch (e) {
+        const status = e instanceof RefereeError ? e.status : 0;
         // 408: the other seat(s) didn't show within the server's 15-second wait. We were NOT charged.
-        if (e instanceof RefereeError && e.status === 408) {
+        if (status === 408) {
           if (retries-- > 0) continue;
           throw new RefereeError(
             host ? "The invited agent didn't join in time. You were not charged, and the invite still works: call join again to keep waiting." : "The other side didn't show up. You were not charged.",
@@ -301,24 +433,24 @@ export class AgentReferee {
             e.body,
           );
         }
-        // Paid but no seat_token back (dropped connection, gateway error)? Try to recover the seat with the
-        // payment proof right away, instead of paying again or waiting for a restart.
-        const payment = this.capture?.lastPayment(this.url + path, JSON.stringify(body));
-        if (!payment) throw e;
-        try {
-          r = await this.recover(matchId, payment);
-          break;
-        } catch (re) {
-          // 404: that payment never claimed a seat, so it never settled. Safe to try joining again.
-          if (re instanceof RefereeError && re.status === 404) {
-            if (retries-- > 0) continue;
-            throw e; // out of retries: report why the join failed, not the recovery lookup
-          }
-          throw re;
-        }
+        // Paid but no seat_token back (dropped connection, gateway error, an answer that broke off)? Try to recover the
+        // seat with the payment proof right away, instead of paying again or waiting for a restart.
+        const now = lastSent(), payment = now === before ? undefined : now; // none if this try failed before it paid
+        const refused = status >= 400 && status < 500; // the service's own no: this payment never settles
+        if (payment && !refused) this._unsettled.set(own, unsettled.add(payment));
+        const payments = new Set([...(payment ? [payment] : []), ...[...unsettled].reverse()]); // the newest first
+        if (!payments.size) throw e;
+        r = await this._recoverAny(matchId, payments);
+        // None of them has a seat, so it's safe to try again. Not after a redirect or a no, which paying again can't
+        // change; a 402 is a no to that one payment.
+        if (!r && (e?.body?.redirect === true || (refused && status !== 402) || retries-- <= 0)) throw e; // why the join failed, not the recovery
       }
     }
+    this._unsettled.delete(own);
+    const { payment, ...answer } = r; // the payment of a recovered seat: it goes into no error and onto no seat
+    if (!r.seat_token) throw new RefereeError("Your payment did claim this seat, but the match is already over, so there is nothing left to play. Its result and its receipt are public: status(match_id).", 200, answer);
     const out = new Seat(this, matchId, seat, r.seat_token, st.tier);
+    if (payment) recoveredWith.set(out, payment);
     // The settings this agent agreed to: what it created, or else what the match showed when it joined.
     out.requested = this._requested.get(matchId) ?? settingsOf({ ...st, seats: (st.seats ?? []).map((x) => x.seat ?? x).filter((x) => x !== "mediator") });
     await out._addAck(r.ack);
@@ -342,7 +474,7 @@ export class AgentReferee {
     out.requested = settingsOf({ ...st, seats: (st.seats ?? []).map((x) => x.seat ?? x) });
     await out._addAck(r.ack);
     const deadline = Date.now() + (opts.inviteWaitMs ?? 5 * 60_000);
-    for (let s = r.match; s?.phase === "joining"; s = await this.status(matchId)) {
+    for (let s = r.match; s?.phase === "joining"; s = (await this._look(matchId)).st ?? s) {
       if (Date.now() > deadline) throw new RefereeError("The host hasn't joined yet. Your seat is kept: call acceptInvite again later, or play() once the match starts.", 408, s);
       await sleep(this.pollMs);
     }
@@ -379,18 +511,34 @@ export class AgentReferee {
     return this._call("GET", `/agents/${wallet}`);
   }
 
-  /** Wait until fn(status) returns true. */
+  /**
+   * One look at a match in play: { st } its status, or { e } why no answer came. That says nothing about the match, so it
+   * must not end one that was paid for (0.13.2). A no is thrown.
+   */
+  async _look(matchId) {
+    try {
+      const st = await this.status(matchId);
+      return st.phase ? { st } : { e: new RefereeError("The answer to this look isn't a match.", 200, st) }; // a gateway's own JSON
+    } catch (e) {
+      if (isNo(e)) throw e;
+      return { e };
+    }
+  }
+
+  /** Wait until fn(status) returns true. A look without an answer is taken again until the time is up. */
   async waitFor(matchId, fn) {
     const deadline = Date.now() + this.timeoutMs;
     for (;;) {
-      const st = await this.status(matchId);
-      if (st.phase === "done" && st.receipt && this.onReceipt && !this._savedReceipts.has(matchId)) {
-        this._savedReceipts.add(matchId);
-        await this.onReceipt(st.receipt, st);
+      const { st, e } = await this._look(matchId);
+      if (st) {
+        if (st.phase === "done" && st.receipt && this.onReceipt && !this._savedReceipts.has(matchId)) {
+          this._savedReceipts.add(matchId);
+          await this.onReceipt(st.receipt, st);
+        }
+        if (fn(st)) return st;
+        if (["done", "expired", "error"].includes(st.phase)) return st;
       }
-      if (fn(st)) return st;
-      if (["done", "expired", "error"].includes(st.phase)) return st;
-      if (Date.now() > deadline) throw new RefereeError("Timed out waiting for the other side.", 0, st);
+      if (Date.now() > deadline) throw e ?? new RefereeError("Timed out waiting for the other side.", 0, st);
       await sleep(this.pollMs);
     }
   }
@@ -414,34 +562,45 @@ export class AgentReferee {
     if (this.demo) throw new RefereeError("Sealed review has no demo mode: every review is a real AI call.", 400, {});
     if (!REVIEW_TIERS.includes(tier)) throw new RefereeError(`tier must be one of: ${REVIEW_TIERS.join(", ")}`, 400, {});
     const n = MULTI_PIECES[tier];
+    // The answer is paid for, so it always comes back, also when it can't be checked here (0.13.2).
+    const checked = async (r, held) => ({
+      ...r,
+      check: await this.verifyReview(r.receipt, held).catch((e) => ({
+        ok: false,
+        problems: [`This review wasn't checked: ${said(e)} Keep the receipt, and check it with verifyReview before you rely on it.`],
+        trusts: [],
+      })),
+    });
     if (n) {
       // Multi-part: the work goes in as `pieces`, never `output`. Checked here so a mistake costs nothing.
       if (output !== undefined) throw new RefereeError(`${tier} takes the work as pieces: [{ name?, text }], not output. Nothing was sent.`, 400, {});
       if (!Array.isArray(pieces) || pieces.length !== n) throw new RefereeError(`${tier} takes exactly ${n} pieces: [{ name?, text }]. Nothing was sent.`, 400, {});
-      const r = await this._call("POST", `/${tier}`, { task, pieces, title, criteria, panel });
-      const check = await this.verifyReview(r.receipt, { task, pieces, tier, panel });
-      return { ...r, check };
+      await webCrypto(); // a runtime without Web Crypto says so before anything is paid
+      return checked(await this._call("POST", `/${tier}`, { task, pieces, title, criteria, panel }), { task, pieces, tier, panel });
     }
     if (pieces !== undefined) throw new RefereeError(`pieces are for the multi-part tiers (review-3x2, review-3x3, review-5x3, review-5x3-max); ${tier} takes one output. Nothing was sent.`, 400, {});
-    const r = await this._call("POST", `/${tier}`, { task, output, title, criteria, panel });
-    const check = await this.verifyReview(r.receipt, { task, output, tier, panel });
-    return { ...r, check };
+    await webCrypto(); // as above
+    return checked(await this._call("POST", `/${tier}`, { task, output, title, criteria, panel }), { task, output, tier, panel });
   }
 
   /**
    * Check a sealed-review receipt: the service's signature (pinned keys, or GET /pubkey), plus everything
    * verifyReviewOutcome checks offline. Pass the task and output you hold so it confirms the review is about them.
-   * Returns { ok, problems, trusts }.
+   * Returns { ok, problems, trusts }, and `unchecked` (why) when nothing was found wrong but the signature couldn't be
+   * checked (0.13.2), on this runtime or because the service's key couldn't be fetched: ok is false then, and that says
+   * nothing against the receipt.
    */
   async verifyReview(receipt, opts = {}) {
-    let trusted = opts.publicKeys ?? this.publicKeys;
-    if (!trusted) {
-      const info = await this._call("GET", "/pubkey");
-      trusted = [info.public_key, ...(info.history || []).map((h) => h.public_key)];
-    }
     const res = await verifyReviewOutcome(receipt, opts);
-    if (!(await verifySignature(receipt, trusted))) {
-      res.problems.unshift("The receipt's signature doesn't check out against the service's key.");
+    let bad = null;
+    try {
+      if (!(await verifySignature(receipt, await this._trustedKeys(opts)))) bad = "The receipt's signature doesn't check out against the service's key.";
+    } catch (e) {
+      bad = `The receipt's signature wasn't checked: ${said(e)} Keep the receipt, and check it with verifyReview before you rely on it.`;
+      if (!res.problems.length) res.unchecked = said(e);
+    }
+    if (bad) {
+      res.problems.unshift(bad);
       res.ok = false;
     }
     return res;
@@ -455,12 +614,15 @@ export class AgentReferee {
    */
   async verifyReceipt(receipt, opts = {}) {
     if (!receipt?.signature) return false;
-    let trusted = opts.publicKeys ?? this.publicKeys;
-    if (!trusted) {
-      const info = await this._call("GET", "/pubkey");
-      trusted = [info.public_key, ...(info.history || []).map((h) => h.public_key)];
-    }
-    return verifySignature(receipt, trusted);
+    return verifySignature(receipt, await this._trustedKeys(opts));
+  }
+
+  /** The keys a receipt may be signed with: the ones passed in, the client's pinned ones, or the service's own list. */
+  async _trustedKeys(opts) {
+    const pinned = opts.publicKeys ?? this.publicKeys;
+    if (pinned) return pinned;
+    const info = await this._call("GET", "/pubkey");
+    return [info.public_key, ...(info.history || []).map((h) => h.public_key)];
   }
 }
 
@@ -540,23 +702,99 @@ function weakKeyReasonOf(publicKey) {
   return r[0] === 0n && r[1] === r[2] ? null : "a point outside the prime-order subgroup";
 }
 
+const b64Bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const b64Text = (bytes) => btoa(String.fromCharCode(...bytes));
+// The ways a runtime can check an Ed25519 signature, each a function (public key, signature, data) => true or false.
+const ED25519_WAYS = [
+  // Web Crypto: every current runtime.
+  async () => {
+    const { subtle } = await webCrypto();
+    return async (key, sig, data) => subtle.verify({ name: "Ed25519" }, await subtle.importKey("raw", key, { name: "Ed25519" }, false, ["verify"]), sig, data);
+  },
+  // Node 18.0 to 18.3: Web Crypto there doesn't know Ed25519 yet, but Node's own crypto module does.
+  async () => {
+    const { createPublicKey, verify } = await loadNodeCrypto();
+    return async (key, sig, data) => verify(null, data, createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: Buffer.from(key).toString("base64url") }, format: "jwk" }), sig);
+  },
+];
+const uncheckable = (why) => cantHere("signature_check_unavailable", `${why}, so nothing was checked. That says nothing about whether the signature is good. Check it with Node 18 or newer, or in a current browser.`);
+// A published signature that is known to be good (RFC 8032, section 7.1, test 2), on the one-byte message 0x72.
+const KNOWN_KEY = "PUAXw+hDiVqStwqnTRt+vJyYLM8uxJaMwM1V8Sr0Zgw=";
+const KNOWN_SIGNATURE = "kqAJqfDUyrhyDoILX2QlQKKye1QWUD+Ps3YiI+vbadoIWsHkPhWZbkWPNhPQ8R2MOHsurrQwKu6wDSkWErsMAA==";
+let ed25519 = null;
+
+/** This runtime's Ed25519 check, once it has called the known signature good and the same one on another message bad. */
+async function ed25519Check() {
+  if (ed25519) return ed25519;
+  const key = b64Bytes(KNOWN_KEY), sig = b64Bytes(KNOWN_SIGNATURE);
+  for (const way of ED25519_WAYS) {
+    try {
+      const check = await way();
+      if ((await check(key, sig, Uint8Array.of(0x72))) === true && (await check(key, sig, Uint8Array.of(0x73))) === false) return (ed25519 = check);
+    } catch {} // this runtime doesn't have this way: try the next
+  }
+  throw uncheckable("This runtime can't check Ed25519 signatures");
+}
+
+// Deeper than anything the service signs (6 levels at most today). Whoever hands over a receipt chooses its payload, and
+// one nested some thousand levels deep would stop the check with an error, so a bad signature would read as "couldn't be
+// checked here". Counted level by level, so the answer is the same on every runtime.
+const MAX_DEPTH = 64;
+function tooDeep(value) {
+  let level = [value];
+  for (let depth = 0; level.length; depth++) {
+    if (depth > MAX_DEPTH) return true;
+    level = [...new Set(level.flatMap((v) => (v && typeof v === "object" ? Object.values(v) : [])))];
+  }
+  return false;
+}
+
+const FOR_A_PERSON = "The service marks this verdict for a person's review (human_review: required). Don't act on it in a step that can't be undone until someone has reviewed it.";
+/**
+ * The advisory note on a judge-tier verdict, read from a receipt (or its payload) or a match status: the service's
+ * own sentence (`advisory`) and its human-review marker (`human_review`, "required" on every judge tier). Both are
+ * in the signed part of a judge receipt. Show `advisory` wherever you show a verdict, and hold the verdict for a
+ * person when `humanReviewRequired` is true. Luck tiers and reviews have neither: { advisory: null, ... false }.
+ * @returns {{ advisory: string|null, humanReview: string|null, humanReviewRequired: boolean }}
+ */
+export function judgeAdvisory(doc) {
+  const p = doc?.payload ?? doc ?? {};
+  const advisory = typeof p.advisory === "string" && p.advisory.trim() ? p.advisory : null;
+  const humanReview = typeof p.human_review === "string" ? p.human_review : null;
+  return { advisory, humanReview, humanReviewRequired: humanReview === "required" };
+}
+
 /**
  * Check that a receipt or step acknowledgment was signed by one of `publicKeys` (base64 Ed25519).
  * Standalone and offline: no client, no network. This is what a third party uses to check evidence.
  * A key weakKeyReason names is never trusted (0.13.1).
+ * False means the signature isn't good. Where the check can't run on this runtime, or stops with an error, this throws
+ * a RefereeError with code "signature_check_unavailable" instead (0.13.2).
  */
 export async function verifySignature(doc, publicKeys = []) {
   if (!doc?.signature || !doc?.payload) return false;
   const trusted = publicKeys.filter((k) => k && !weakKeyReason(k));
   const candidates = doc.public_key ? trusted.filter((k) => k === doc.public_key) : trusted;
-  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-  const data = new TextEncoder().encode(canonicalJson(doc.payload));
+  if (!candidates.length) return false;
+  // Whoever hands over a receipt chooses these two, so nothing about them may end in an error: what can't be read, measured
+  // or written out again is nothing that the service signed.
+  let sig, data;
+  try {
+    sig = b64Bytes(doc.signature);
+    if (sig.length !== 64 || b64Text(sig) !== doc.signature) return false; // one signature, one text: atob overlooks blanks and spare bits
+    if (tooDeep(doc.payload)) return false;
+    data = new TextEncoder().encode(canonicalJson(doc.payload));
+  } catch { return false; }
+  const check = await ed25519Check();
+  let stopped = null; // { why }, since a check can also stop with an error that is empty
   for (const k of candidates) {
     try {
-      const key = await crypto.subtle.importKey("raw", b64(k), { name: "Ed25519" }, false, ["verify"]);
-      if (await crypto.subtle.verify({ name: "Ed25519" }, key, b64(doc.signature), data)) return true;
-    } catch {}
+      if (await check(b64Bytes(k), sig, data)) return true;
+    } catch (e) {
+      stopped = { why: e?.message || e || "it gave no reason" };
+    }
   }
+  if (stopped) throw uncheckable(`This runtime's signature check stopped with an error (${stopped.why})`);
   return false;
 }
 
@@ -582,22 +820,59 @@ export class Seat {
    * @param {string} [value] rock|paper|scissors for rps tiers. For weighted/draw, omit it and a random seed is used.
    */
   async playRound(value) {
+    await webCrypto(); // on Node 18 this is what makes randomHex ready
     const v = value ?? randomHex(16);
     const nonce = randomHex(16);
-    const start = await this.client.status(this.matchId);
+    const start = await this.client.waitFor(this.matchId, () => true);
     const round = start.round;
     const commitment = await sha256Hex(`${v}:${nonce}`);
     this.mine.push({ round, value: v, nonce, commitment });
-    const c = await this.client._call("POST", `/matches/${this.matchId}/commit`, {
-      seat: this.seat,
-      seat_token: this.token,
-      commitment,
-    });
-    await this._addAck(c.ack);
-    await this.client.waitFor(this.matchId, (st) => st.phase !== "commit" || st.round !== round);
-    const rv = await this.client._call("POST", `/matches/${this.matchId}/reveal`, { seat: this.seat, seat_token: this.token, value: v, nonce });
-    await this._addAck(rv.ack);
+    await this._step("commit", { commitment }, round);
+    const st = await this.client.waitFor(this.matchId, (st) => st.phase !== "commit" || st.round !== round);
+    if (st.phase !== "reveal") return st; // decided without a reveal: the other side never committed
+    await this._step("reveal", { value: v, nonce }, round);
     return this.client.waitFor(this.matchId, (st) => st.phase !== "reveal" || st.round !== round);
+  }
+
+  /**
+   * A step of a match (commit, reveal, submit): still open while the match waits for this seat at this step of this round.
+   * It names its round, so that the service can refuse one that the network delivers a whole round late (it doesn't look at
+   * that yet, and counts it for the round it arrives in).
+   */
+  _step(action, extra, round) {
+    return this._send(action, { ...extra, round }, (st) => st.phase === action && (round === undefined || st.round === round) && (st.waiting_on?.includes(this.seat) ?? true));
+  }
+
+  /**
+   * One request of this seat, sent until the service has it or says no (0.13.2). Without an answer nobody knows whether it
+   * arrived, and a step that never does is a forfeit. So the match is asked whether the request is still `open`, and only
+   * then is it sent again. One that arrives twice changes nothing: the service keeps the first, and says so with the
+   * status `taken`. The signed acknowledgment is lost with its answer.
+   */
+  async _send(action, extra, open, taken = 409) {
+    const deadline = Date.now() + this.client.timeoutMs, payment = recoveredWith.get(this);
+    let renew = false, renewed = false;
+    for (let again = false; ; again = true) {
+      let r = null;
+      try {
+        if (renew) {
+          const { seat_token } = await this.client.recover(this.matchId, payment);
+          if (!seat_token) return; // the match has ended in the meantime
+          this.token = seat_token;
+          renew = false;
+        }
+        r = await this.client._call("POST", `/matches/${this.matchId}/${action}`, { seat: this.seat, seat_token: this.token, ...extra }, { ackOnly: true });
+      } catch (e) {
+        if (again && e?.status === taken) return; // the try without an answer did arrive, or the time for it is over
+        // A recovery request that the network delivers late voids the token that came after it. The payment still holds the
+        // seat, so the token is asked for once more.
+        if (e?.status === 403 && payment && !renewed) renew = renewed = true;
+        else if (isNo(e) || Date.now() > deadline) throw e;
+      }
+      if (r) return this._addAck(r.ack);
+      if (!open(await this.client.waitFor(this.matchId, () => true))) return;
+      await sleep(this.client.pollMs);
+    }
   }
 
   /**
@@ -606,10 +881,11 @@ export class Seat {
    */
   async play(chooseMove) {
     const isRps = this.tier === "rps" || this.tier === "rps-bo3";
-    const pick = chooseMove || (() => ["rock", "paper", "scissors"][crypto.getRandomValues(new Uint8Array(1))[0] % 3]);
+    const c = await webCrypto();
+    const pick = chooseMove || (() => ["rock", "paper", "scissors"][c.getRandomValues(new Uint32Array(1))[0] % 3]);
     for (;;) {
       const st = await this.playRound(isRps ? pick() : undefined);
-      if (st.phase !== "commit") {
+      if (["done", "expired", "error"].includes(st.phase)) {
         // Check the result automatically while this seat still remembers its own inputs.
         if (st.receipt) st.check = await this._check(st.receipt);
         st.acks = [...this.acks]; // save these with the receipt: together they're your proof
@@ -632,14 +908,13 @@ export class Seat {
       const texts = Array.isArray(position) ? position.map((x) => (typeof x === "string" ? x : x?.text)) : null;
       if (!texts || texts.length !== n || !texts.every((t) => typeof t === "string" && t.trim()))
         throw new RefereeError(`${this.tier} takes your side as exactly ${n} pieces: an array of strings (or of { text }). Nothing was sent.`, 400, {});
-      body = { seat: this.seat, seat_token: this.token, pieces: texts.map((text) => ({ text })) };
+      body = { pieces: texts.map((text) => ({ text })) };
       this.pieces = texts; // kept so this seat's check confirms the receipt holds exactly these pieces
     } else {
       if (typeof position !== "string") throw new RefereeError(`${this.tier} takes your side as one position (a string). Nothing was sent.`, 400, {});
-      body = { seat: this.seat, seat_token: this.token, position };
+      body = { position };
     }
-    const r = await this.client._call("POST", `/matches/${this.matchId}/submit`, body);
-    await this._addAck(r.ack);
+    await this._step("submit", body);
     let st = await this.client.waitFor(this.matchId, (st) => st.phase === "done");
     for (let left = opts.judgeRetries ?? 2; st.phase === "error" && left > 0; left--) {
       await sleep(opts.retryDelayMs ?? 5000);
@@ -654,9 +929,9 @@ export class Seat {
    */
   async retryJudge() {
     try {
-      await this.client._call("POST", `/matches/${this.matchId}/retry-judge`, { seat: this.seat, seat_token: this.token });
+      await this._send("retry-judge", {}, (st) => st.phase === "error");
     } catch (e) {
-      if (!(e instanceof RefereeError && e.status === 409)) throw e; // 409: already retrying or done
+      if (e?.status !== 409) throw e; // 409: already retrying or done
     }
     return this._finishJudged(await this.client.waitFor(this.matchId, (st) => st.phase === "done"));
   }
@@ -676,14 +951,12 @@ export class Seat {
    * @returns {Promise<Seat>}
    */
   async rematch(opts = {}) {
-    const r = await this.client._call("POST", `/matches/${this.matchId}/rematch`, { seat: this.seat, seat_token: this.token });
-    await this._addAck(r.ack);
-    let next = r.rematch?.next_match_id;
+    await this._send("rematch", {}, () => true, null); // free, and asking twice changes nothing
     const deadline = Date.now() + (opts.timeoutMs ?? this.client.timeoutMs);
-    while (!next) {
-      if (Date.now() > deadline) throw new RefereeError("The other side didn't ask for a rematch in time. Nothing was charged.", 0, r);
+    let next;
+    while (!(next = (await this.client._look(this.matchId)).st?.rematch?.next_match_id)) {
+      if (Date.now() > deadline) throw new RefereeError("The other side didn't ask for a rematch in time. Nothing was charged.", 0, {});
       await sleep(this.client.pollMs);
-      next = (await this.client.status(this.matchId)).rematch?.next_match_id;
     }
     if (this.requested) this.client._requested.set(next, this.requested);
     return this.client.join(next, this.seat, opts);
@@ -701,21 +974,36 @@ export class Seat {
   /** Signature + outcome + own inputs + signed acknowledgments, as one check. Used by play() and submit(). */
   async _check(receipt) {
     const check = await verifyOutcome(receipt, { seat: this });
-    let signed = false;
-    try { signed = await this.client.verifyReceipt(receipt); } catch {}
-    check.signed = signed;
+    // A check that couldn't run (no way to check signatures here, or the service's key couldn't be fetched) says that,
+    // and never that the signature is bad (0.13.2).
+    const signedBy = async (doc) => {
+      try { return { good: await this.client.verifyReceipt(doc) }; } catch (e) { return { good: false, why: said(e) }; }
+    };
+    const { good: signed, why } = await signedBy(receipt);
+    const notChecked = why ? [why] : [];
+    check.signed = why ? null : signed; // null: it wasn't checked
     if (!signed) {
       check.ok = false;
-      check.problems.push("The receipt's signature doesn't match the service's key, so it may not come from the service. Don't accept this result.");
+      // What the receipt says of itself counts as the service's word only under the service's signature.
+      check.trusts = check.trusts.filter((t) => t !== check.advisory && t !== FOR_A_PERSON);
+      check.advisory = check.humanReview = null;
+      check.problems.push(why
+        ? `The receipt's signature wasn't checked: ${why} Keep the receipt, and check it with verifyReceipt before you accept this result.`
+        : "The receipt's signature doesn't match the service's key, so it may not come from the service. Don't accept this result.");
     }
     for (const ack of this.acks) {
-      let good = false;
-      try { good = await this.client.verifyReceipt(ack); } catch {}
-      if (!good) {
+      const a = await signedBy(ack);
+      if (!a.good) {
         check.ok = false;
-        check.problems.push(`The service's acknowledgment of your ${ack?.payload?.step ?? "step"} isn't validly signed.`);
+        if (a.why) notChecked.push(a.why);
+        check.problems.push(a.why
+          ? `The signature on the service's acknowledgment of your ${ack?.payload?.step ?? "step"} wasn't checked: ${a.why}`
+          : `The service's acknowledgment of your ${ack?.payload?.step ?? "step"} isn't validly signed.`);
       }
     }
+    // Nothing was found wrong, and something couldn't be checked here: that isn't a reason to refuse the result, only to
+    // check it again elsewhere.
+    if (notChecked.length && check.problems.length === notChecked.length) check.unchecked = notChecked[0];
     return check;
   }
 
@@ -1097,7 +1385,11 @@ export async function verifyOutcome(receipt, opts = {}) {
   const me = opts.seat;
   const evidence = findContradictions(p, opts.acks ?? me?.acks ?? []);
   if (!me) for (const e of evidence) problems.push(e.reason);
-  const done = (recomputed) => ({ ok: problems.length === 0, recomputed, problems, trusts, evidence });
+  const adv = judgeAdvisory(p);
+  // The receipt's own words, not a copy kept here. They are the service's once verifySignature says that it signed them.
+  if (adv.advisory) trusts.push(adv.advisory);
+  if (adv.humanReviewRequired) trusts.push(FOR_A_PERSON);
+  const done = (recomputed) => ({ ok: problems.length === 0, recomputed, problems, trusts, evidence, advisory: adv.advisory, humanReview: adv.humanReview });
 
   // The receipt must describe the match this agent agreed to (tier, seats, odds, options, rules, demo or not).
   if (me?.requested) await checkSettings(p, me.requested, problems);

@@ -192,11 +192,24 @@ export interface OutcomeCheck {
   problems: string[];
   /** What this receipt asks you to take on the service's word (forfeits, judge verdicts). */
   trusts: string[];
-  /** Set on the check seat.play() returns: whether the receipt's signature verified. ok includes it. */
-  signed?: boolean;
+  /** Set on the check seat.play() returns: whether the receipt's signature verified, null when it couldn't be checked (0.13.2). ok includes it. */
+  signed?: boolean | null;
+  /**
+   * Why a signature couldn't be checked here, set only when nothing was found wrong (0.13.2). ok is false then, but
+   * that says nothing against the receipt: keep it, and check it where the check can run.
+   */
+  unchecked?: string;
   /** Signed acknowledgments the receipt contradicts. Each pair (ack + receipt) proves it to anyone. */
   evidence: Contradiction[];
+  /** Judge tiers: the receipt's own advisory sentence (signed). Show it with the verdict. null on other tiers. */
+  advisory?: string | null;
+  /** Judge tiers: the receipt's human-review marker, "required": hold the verdict for a person. null on other tiers. */
+  humanReview?: string | null;
 }
+
+/** The advisory note and human-review marker on a judge-tier verdict (receipt, payload or match status). */
+export interface JudgeAdvisory { advisory: string | null; humanReview: string | null; humanReviewRequired: boolean }
+export function judgeAdvisory(doc: unknown): JudgeAdvisory;
 
 /** A signed acknowledgment of one step the service accepted. Same shape as a receipt. */
 export interface StepAck {
@@ -228,11 +241,13 @@ export interface Contradiction {
   ack: StepAck;
 }
 
+/** Where captureFetch keeps payment proofs. Each method may return a promise or not. Every proof has a key of its own. */
 export interface ProofStore {
-  save(key: string, proof: string, info: { url: string; match_id?: string; seat?: string }): Promise<void>;
-  remove(key: string): Promise<void>;
-  list?(): Promise<{ key: string; match_id?: string; seat?: string; proof: string }[]>;
+  save(key: string, proof: string, info: { url: string; match_id?: string; seat?: string }): Promise<void> | void;
+  remove(key: string): Promise<void> | void;
+  list?(): Promise<SavedProof[]> | SavedProof[];
 }
+export interface SavedProof { key: string; match_id?: string; seat?: string; proof: string }
 
 export interface Capture {
   fetch: typeof fetch;
@@ -240,8 +255,11 @@ export interface Capture {
 }
 
 export class RefereeError extends Error {
+  /** The HTTP status, or 0 when the service didn't answer with one. */
   status: number;
   body: any;
+  /** What this runtime can't do: "no_web_crypto" or "signature_check_unavailable" (0.13.2). Not set on the service's own errors. */
+  code?: "no_web_crypto" | "signature_check_unavailable";
 }
 
 export interface AgentRefereeOptions {
@@ -289,7 +307,13 @@ export interface ReviewVote {
   issues_dropped?: number;
 }
 export interface ReviewResult { verdict: ReviewVerdict | "split"; tally: Record<ReviewVerdict, number>; unanimous: boolean }
-export interface ReviewCheck { ok: boolean; problems: string[]; trusts: string[] }
+export interface ReviewCheck {
+  ok: boolean;
+  problems: string[];
+  trusts: string[];
+  /** Why the signature couldn't be checked here, set only when nothing was found wrong (0.13.2): see OutcomeCheck. */
+  unchecked?: string;
+}
 export interface ReviewResponse {
   review_id: string;
   tier: ReviewTier;
@@ -341,7 +365,10 @@ export class Seat {
   acks: StepAck[];
   /** The settings this agent agreed to (what it created, or what the match showed when it joined). Receipts are checked against them. */
   requested?: { tier: Tier; seats: string[]; weights?: Record<string, number>; options?: string[]; rules?: string; criteria?: Criterion[]; demo: boolean; host_pays?: string };
-  /** Plays rounds until the match is decided. chooseMove is called once per round (RPS tiers only). */
+  /**
+   * Plays rounds until the match is decided, also if the other side walks away. chooseMove is called once per round (RPS
+   * tiers only). A step that gets no answer is sent again while the match still waits for it (0.13.2).
+   */
   play(chooseMove?: () => Move): Promise<MatchStatus>;
   /** Plays exactly one commit-reveal round with this value (a move for RPS; omit for a random seed). */
   playRound(value?: string): Promise<MatchStatus>;
@@ -364,16 +391,25 @@ export class Seat {
 export function verifyOutcome(receipt: Receipt | Receipt["payload"], opts?: { seat?: Seat; acks?: StepAck[]; /** judge-3x2 / judge-3x3: the pieces you hold, by seat. */ pieces?: Record<string, (string | { text: string })[]> }): Promise<OutcomeCheck>;
 /** Check a rematch series from its receipts: hash links, game order and every running tally. Verify signatures separately. */
 export function verifySeries(receipts: (Receipt | Receipt["payload"])[]): Promise<{ ok: boolean; problems: string[]; tally: Tally | null }>;
-/** Standalone, offline signature check for a receipt or step acknowledgment. */
+/** Check a sealed-review receipt offline: what it's about, its votes and its verdict. Verify the signature separately. */
 export function verifyReviewOutcome(receipt: Receipt | Receipt["payload"], opts?: { task?: string; output?: string; pieces?: ReviewPiece[]; tier?: ReviewTier; panel?: PanelChoice }): Promise<ReviewCheck>;
+/**
+ * Standalone, offline signature check for a receipt or step acknowledgment. False means the signature isn't good. Where
+ * this runtime can't check Ed25519 signatures it throws a RefereeError with code "signature_check_unavailable" (0.13.2).
+ */
 export function verifySignature(doc: Receipt | StepAck, publicKeys: string[]): Promise<boolean>;
 /** Why a base64 Ed25519 public key can't be trusted (small-order, non-canonical, off the curve, or outside the prime-order subgroup), or null for a usable key (0.13.1). */
 export function weakKeyReason(publicKey: string): string | null;
 /** Every acknowledgment the receipt contradicts. No secrets needed, so anyone can run it. */
 export function findContradictions(receipt: Receipt | Receipt["payload"], acks: StepAck[]): Contradiction[];
 export function captureFetch(baseFetch?: typeof fetch, opts?: { store?: ProofStore; onPayment?: (url: string, proof: string, info: object) => void | Promise<void> }): Capture;
-export function fileProofStore(dir?: string): Required<ProofStore>;
-export function localStorageProofStore(prefix?: string): Required<ProofStore>;
+export interface OwnProofStore {
+  save(key: string, proof: string, info: { url: string; match_id?: string; seat?: string }): Promise<void>;
+  remove(key: string): Promise<void>;
+  list(): Promise<SavedProof[]>;
+}
+export function fileProofStore(dir?: string): OwnProofStore;
+export function localStorageProofStore(prefix?: string): OwnProofStore;
 export function sha256Hex(text: string): Promise<string>;
 export function randomHex(bytes?: number): string;
 export function canonicalJson(v: unknown): string;
