@@ -65,6 +65,20 @@ test("what is sent again is the very same step, and its acknowledgment is kept",
   assert.deepEqual(seat.acks.map((a) => a.payload.step), ["commit", "reveal"]);
 });
 
+test("a commit and a reveal name their round; a submit has none", async () => {
+  const play = room(), judged = room({ tier: "judge" });
+  await play.seat.play(); await judged.seat.submit("our side");
+  assert.deepEqual(play.m.took.map(([a, b]) => [a, b.round]), [["commit", 1], ["reveal", 1]]);
+  assert.deepEqual(judged.m.took.map(([a, b]) => [a, Object.keys(b).sort()]), [["submit", ["position", "seat", "seat_token"]]]);
+});
+
+test("a match that isn't decided is never given back as a result", async () => {
+  // As after a commit that the network delivered a round late: the service has counted it for round 2, which now waits for a reveal.
+  const { m, seat } = room({ status: (st, m) => (m.took.length === 2 ? { ...st, phase: (m.phase = "reveal"), round: 2, waiting_on: ["alpha"] } : st) });
+  await assert.rejects(seat.play(), (e) => e instanceof RefereeError && e.status === 409);
+  assert.deepEqual(m.sent, ["commit", "reveal", "commit"]);
+});
+
 test("the first try arrives after the match was asked: the second one's 409 means that the step was taken", async () => {
   for (const [tier, step] of STEPS) {
     let late = null;
@@ -120,6 +134,11 @@ test("the other side never commits: the match is decided, and play gives its res
   assert.equal(st.result.winner, "alpha");
   assert.deepEqual(m.sent, ["commit"]);
   assert.deepEqual(st.acks.map((a) => a.payload.step), ["commit"]);
+  for (const phase of ["expired", "error"]) { // over without a result: the status is the answer too
+    const { m, seat } = room({ status: (st, m) => (m.mine || m.phase === phase ? ((m.phase = phase), { ...st, phase, waiting_on: [] }) : st) });
+    assert.equal((await seat.play()).phase, phase);
+    assert.deepEqual(m.sent, ["commit"]);
+  }
 });
 
 test("judging again: no answer, and a 409, leave it to the match to say where it stands; any other no is an error", async () => {
@@ -135,7 +154,7 @@ test("waiting for the other side's rematch goes on through looks that get no ans
   let looks = 0;
   const ref = new AgentReferee({ url: "https://x.test", pollMs: 1, timeoutMs: 300, fetch: async (u) => {
     if (u.endsWith("/rematch")) return json({ ack: null, rematch: { next_match_id: null } });
-    if (u.endsWith("/matches/m1")) { if (++looks < 3) return looks === 1 ? lost() : json({}, 502); return json({ rematch: { next_match_id: "m2" } }); }
+    if (u.endsWith("/matches/m1")) { if (++looks < 3) return looks === 1 ? lost() : json({}, 502); return json({ phase: "done", rematch: { next_match_id: "m2" } }); }
     return json({ error: "here the next match would be joined" }, 418);
   } });
   await assert.rejects(new Seat(ref, "m1", "alpha", "t1", "rps").rematch(), /the next match would be joined/);

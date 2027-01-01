@@ -191,7 +191,7 @@ test("which answers let a saved proof go: a whole 2xx and a 4xx of the service i
 });
 
 test("an answer that can't be read is an error that says so, for what is asked; after a step only its acknowledgment is lost", async () => {
-  for (const [what, answer, why] of [["cut", () => cut({ a: 1 }), /can't be used: .+\. If this request was paid for/], ["a page", () => html(), /can't be used: .+\. If/], ["null", () => json(null), /it isn't a JSON object\. If/], ["a word", () => json("ok"), /it isn't a JSON object\. If/]]) {
+  for (const [what, answer, why] of [["cut", () => cut({ a: 1 }), /can't be used: .+\. If this request was paid for/], ["a page", () => html(), /can't be used: .+\. If/], ["null", () => json(null), /it isn't a JSON object\. If/], ["a word", () => json("ok"), /it isn't a JSON object\. If/], ["a list", () => json([{ phase: "done" }]), /it isn't a JSON object\. If/]]) {
     const ref = new AgentReferee({ url: "https://x.test", fetch: async () => answer() });
     for (const ask of [() => ref.info(), () => ref.status("m1"), () => ref.create({ tier: "rps", seats: ["a", "b"] }), () => ref.recover("m1", "p"), () => ref.review({ task: "a task of ten", output: "o" })])
       await assert.rejects(ask(), (e) => e instanceof RefereeError && e.status === 200 && e.body.unreadable === true && why.test(e.message), what);
@@ -216,7 +216,7 @@ function playing(line) {
 }
 
 test("a match in play survives every look that gets no answer, and a step whose acknowledgment breaks off", async () => {
-  for (const [what, bad] of [["dropped", dropped], ["502", () => html(502)], ["429", () => json({ error: "slow down" }, 429)], ["cut", () => cut({ phase: "done" })], ["a page", () => html()]]) {
+  for (const [what, bad] of [["dropped", dropped], ["502", () => html(502)], ["429", () => json({ error: "slow down" }, 429)], ["cut", () => cut({ phase: "done" })], ["a page", () => html()], ["a gateway's own JSON", () => json({ message: "sign in" })]]) {
     const p = playing((path, a, looks) => (path === "look" && looks % 2 ? bad() : json(a))), st = await p.seat.play(() => "rock");
     assert.deepEqual([st.phase, p.calls], ["done", ["/commit", "/reveal"]], what);
   }

@@ -333,7 +333,7 @@ export class AgentReferee {
     if (!res.ok) throw new RefereeError(data?.error || `HTTP ${res.status}`, res.status, data ?? {});
     // A 2xx that broke off on the way, or isn't JSON, is no answer: never a seat without a token, a match without a phase
     // or a review without votes (0.13.2). After a step the service has taken it, and only its acknowledgment is lost.
-    if (broken || data === null || typeof data !== "object") {
+    if (broken || data === null || typeof data !== "object" || Array.isArray(data)) {
       if (ackOnly) return {};
       throw new RefereeError(
         `The service answered HTTP ${res.status}, but its answer can't be used: ${broken?.why ?? "it isn't a JSON object."} ` +
@@ -503,7 +503,8 @@ export class AgentReferee {
    */
   async _look(matchId) {
     try {
-      return { st: await this.status(matchId) };
+      const st = await this.status(matchId);
+      return st.phase ? { st } : { e: new RefereeError("The answer to this look isn't a match.", 200, st) }; // a gateway's own JSON
     } catch (e) {
       if (isNo(e)) throw e;
       return { e };
@@ -823,14 +824,15 @@ export class Seat {
    * One step of a match, sent until the service has it or says no (0.13.2). Without an answer nobody knows whether the step
    * arrived, and one that never does is a forfeit. So the match is asked whether it still waits for this seat, and only
    * then is the step sent again. One that arrives twice changes nothing: the service keeps the first. The signed
-   * acknowledgment is lost with its answer.
+   * acknowledgment is lost with its answer. A step names its round, so that the service can refuse one that the network
+   * delivers a whole round late (it doesn't look at that yet, and counts it for the round it arrives in).
    */
   async _step(action, extra, round) {
     const deadline = Date.now() + this.client.timeoutMs;
     for (let again = false; ; again = true) {
       let r = null;
       try {
-        r = await this.client._call("POST", `/matches/${this.matchId}/${action}`, { seat: this.seat, seat_token: this.token, ...extra }, { ackOnly: true });
+        r = await this.client._call("POST", `/matches/${this.matchId}/${action}`, { seat: this.seat, seat_token: this.token, ...extra, round }, { ackOnly: true });
       } catch (e) {
         if (again && e?.status === 409) return; // the try without an answer did arrive, or the time for this step is over
         if (isNo(e) || Date.now() > deadline) throw e;
@@ -852,7 +854,7 @@ export class Seat {
     const pick = chooseMove || (() => ["rock", "paper", "scissors"][c.getRandomValues(new Uint8Array(1))[0] % 3]);
     for (;;) {
       const st = await this.playRound(isRps ? pick() : undefined);
-      if (st.phase !== "commit") {
+      if (["done", "expired", "error"].includes(st.phase)) {
         // Check the result automatically while this seat still remembers its own inputs.
         if (st.receipt) st.check = await this._check(st.receipt);
         st.acks = [...this.acks]; // save these with the receipt: together they're your proof
